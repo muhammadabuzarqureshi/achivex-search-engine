@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Antigravity Search - Intelligent Web Indexing & Discovery</title>
+  <meta name="description"
+    content="Explore the web with Antigravity Search, an advanced indexing, full-text searching, and autonomous web crawling platform.">
+  <link rel="icon" href="logo.png?v=4" type="image/png">
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap"
+    rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <!-- Background decorations -->
+  <div class="glow-orb orb-1"></div>
+  <div class="glow-orb orb-2"></div>
+
+  <div class="app-container">
+
+    <!-- Top Header / Navigation Bar (Visible always, but layout changes) -->
+    <header class="main-header">
+      <div class="header-logo-section" id="header-logo-trigger">
+        <img src="logo.png?v=4" alt="Antigravity Logo" class="brand-logo-small" style="width: auto; height: 38px;">
+      </div>
+
+      <div class="header-search-container hidden" id="header-search-container" style="display: flex; flex-direction: column; gap: 0.3rem;">
+        <div class="search-input-wrapper">
+          <i class="fa-solid fa-magnifying-glass search-icon-embed"></i>
+          <input type="text" id="header-search-input" placeholder="Search the web..." autocomplete="off">
+          <button class="clear-btn" id="header-clear-btn" aria-label="Clear search"><i
+              class="fa-solid fa-xmark"></i></button>
+        </div>
+        <!-- Search suggestions dropdown -->
+        <div class="suggestions-dropdown" id="header-suggestions"></div>
+        <div class="header-toggle-row" style="display: flex; align-items: center; gap: 1rem; padding-left: 0.8rem; animation: fadeIn 0.3s ease;">
+          <div style="display: flex; align-items: center; gap: 0.4rem;">
+            <label class="premium-switch small">
+              <input type="checkbox" id="header-universal-toggle" checked>
+              <span class="switch-slider"></span>
+            </label>
+            <span style="font-size: 0.72rem; color: var(--text-secondary); font-weight: 500; letter-spacing: 0.2px;">Live Web</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.4rem;">
+            <label class="premium-switch small tech-switch">
+              <input type="checkbox" id="header-tech-toggle">
+              <span class="switch-slider" style="background-image: linear-gradient(45deg, #10b981, #059669);"></span>
+            </label>
+            <span style="font-size: 0.72rem; color: var(--text-secondary); font-weight: 500; letter-spacing: 0.2px;"><i class="fa-solid fa-code"></i> Tech Mode</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-btn" title="Toggle Theme" aria-label="Toggle Theme">
+          <i class="fa-solid fa-moon"></i>
+        </button>
+        <button id="status-dashboard-toggle" class="action-btn-outline" title="System Dashboard">
+          <i class="fa-solid fa-server"></i> <span>Status</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN VIEWS -->
+    <main class="content-view">
+
+      <!-- VIEW 1: HOME PAGE (DEFAULT) -->
+      <section id="home-view" class="active-view">
+        <div class="home-hero">
+          <div class="logo-container">
+            <img src="logo.png?v=4" alt="Antigravity Logo Large" class="brand-logo-large animate-logo" style="width: auto; height: 160px; margin-bottom: 0;">
+          </div>
+
+          <p class="hero-description">An autonomous web crawling, indexing, and full-text ranking engine.</p>
+
+          <!-- Home Search Box -->
+          <div class="home-search-container">
+            <div class="search-input-wrapper-large">
+              <i class="fa-solid fa-magnifying-glass search-icon-embed-large"></i>
+              <input type="text" id="home-search-input" placeholder="Search the index or enter a query..."
+                autocomplete="off" autofocus>
+              <button class="clear-btn" id="home-clear-btn" aria-label="Clear search"><i
+                  class="fa-solid fa-xmark"></i></button>
+            </div>
+            <!-- Search suggestions dropdown -->
+            <div class="suggestions-dropdown" id="home-suggestions"></div>
+
+            <!-- Home toggles -->
+            <div class="search-toggle-container" style="margin-top: 1.2rem; display: flex; justify-content: center; align-items: center; gap: 1.5rem; animation: fadeIn 0.4s ease;">
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <label class="premium-switch">
+                  <input type="checkbox" id="home-universal-toggle" checked>
+                  <span class="switch-slider"></span>
+                </label>
+                <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 500; letter-spacing: 0.2px;">Search Live Web</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <label class="premium-switch tech-switch">
+                  <input type="checkbox" id="home-tech-toggle">
+                  <span class="switch-slider" style="background-image: linear-gradient(45deg, #10b981, #059669);"></span>
+                </label>
+                <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 500; letter-spacing: 0.2px;"><i class="fa-solid fa-code"></i> Tech Mode</span>
+              </div>
+            </div>
+
+            <div class="search-buttons-group">
+              <button id="home-search-btn" class="btn-primary">Search Engine</button>
+              <button id="home-lucky-btn" class="btn-secondary">I'm Feeling Lucky</button>
+            </div>
+          </div>
+
+          <!-- Quick stats / Info -->
+          <div class="home-stats-footer">
+            <div class="stat-pill"><i class="fa-solid fa-database"></i> <span id="stat-pages-count">5</span> indexed
+              documents</div>
+            <div class="stat-pill"><i class="fa-solid fa-bolt"></i> BM25 Relevance Scoring</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: SEARCH RESULTS PAGE (SERP) -->
+      <section id="results-view" class="hidden-view">
+        <div class="results-layout">
+          <!-- Filters & Tabs Sidebar / Bar -->
+          <div class="search-tabs-container">
+            <button class="tab-btn active" data-tab="web"><i class="fa-solid fa-globe"></i> Web Results</button>
+            <button class="tab-btn" data-tab="github-agents"><i class="fa-brands fa-github"></i> GitHub Agents</button>
+            <button class="tab-btn" data-tab="developer-apis"><i class="fa-solid fa-code"></i> Developer APIs</button>
+            <button class="tab-btn" data-tab="images"><i class="fa-solid fa-image"></i> Images</button>
+            <button class="tab-btn" data-tab="crawler"><i class="fa-solid fa-spider"></i> Crawl Webpage</button>
+            <button class="tab-btn" data-tab="autonomous-loop"><i class="fa-solid fa-brain"></i> Autonomous Loop</button>
+            <button class="tab-btn" data-tab="video-gen"><i class="fa-solid fa-film"></i> Video Generator</button>
+          </div>
+
+          <!-- Main search content area -->
+          <div class="search-main-content">
+            <div class="results-summary" id="results-meta-summary">
+              Searching...
+            </div>
+
+            <!-- Tab Panels -->
+            <div class="tab-panels">
+              <!-- Web Panel -->
+              <div class="panel-content active" id="panel-web">
+                <div class="results-list" id="web-results-list">
+                  <!-- JS dynamically inserts web items here -->
+                </div>
+              </div>
+
+              <!-- GitHub Agents Panel -->
+              <div class="panel-content" id="panel-github-agents">
+                <div class="results-list" id="github-agents-list">
+                  <!-- JS dynamically inserts GitHub agents here -->
+                </div>
+              </div>
+
+              <!-- Developer APIs Panel -->
+              <div class="panel-content" id="panel-developer-apis">
+                <div class="results-list" id="developer-apis-list">
+                  <!-- JS dynamically inserts developer APIs here -->
+                </div>
+              </div>
+
+              <!-- Images Panel -->
+              <div class="panel-content" id="panel-images">
+                <div class="image-results-grid" id="image-results-grid">
+                  <!-- JS dynamically inserts image items here -->
+                </div>
+              </div>
+
+              <!-- Web Crawler Panel -->
+              <div class="panel-content" id="panel-crawler">
+                <div class="crawler-layout">
+                  <div class="crawler-form-card">
+                    <h3><i class="fa-solid fa-spider"></i> Crawl & Index New Page</h3>
+                    <p class="card-instruction">Enter any valid web page URL to fetch, parse, index, and instantly add
+                      it to the Antigravity Search database.</p>
+
+                    <form id="crawl-form">
+                      <div class="form-group">
+                        <label for="crawl-url">Target URL</label>
+                        <div class="input-with-button">
+                          <input type="url" id="crawl-url" placeholder="https://example.com/about-us" required>
+                          <button type="submit" class="btn-primary" id="crawl-submit-btn">
+                            <i class="fa-solid fa-network-wired"></i> Index Page
+                          </button>
+                        </div>
+                      </div>
+                      <div class="form-group-row">
+                        <div class="sub-form-group">
+                          <label for="crawl-category">Category</label>
+                          <select id="crawl-category">
+                            <option value="web">Webpage</option>
+                            <option value="company">Company / Business</option>
+                            <option value="technology">Technology / Coding</option>
+                            <option value="guides">Guides / Wikis</option>
+                            <option value="other">Other</option>
+                          </select>
+                        </div>
+                      </div>
+                    </form>
+                  </div>
+
+                  <!-- Crawler Terminal Log Output -->
+                  <div class="crawler-terminal-card">
+                    <div class="terminal-header">
+                      <div class="terminal-dots">
+                        <span class="dot-red"></span>
+                        <span class="dot-yellow"></span>
+                        <span class="dot-green"></span>
+                      </div>
+                      <span class="terminal-title">AntigravitySpider terminal log</span>
+                      <button id="clear-terminal" class="terminal-clear-btn" title="Clear Console"><i
+                          class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                    <div class="terminal-body" id="crawler-log">
+                      <div class="log-line system-msg">Antigravity WebCrawler v1.0 ready. Waiting for target URL...</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Autonomous Agent Loop Panel -->
+              <div class="panel-content" id="panel-autonomous-loop">
+                <div class="crawler-layout">
+                  <div class="crawler-form-card">
+                    <h3><i class="fa-solid fa-brain"></i> Autonomous "God Mode" Agent Loop</h3>
+                    <p class="card-instruction">Specify a goal. The agent team will continuously plan, search, code, audit, and execute in a step-by-step loop to fulfill it.</p>
+
+                    <form id="agent-loop-form">
+                      <div class="form-group">
+                        <label for="loop-goal">Target Goal / Mission</label>
+                        <div class="input-with-button">
+                          <input type="text" id="loop-goal" placeholder="e.g. Build an SEO-optimized video script generator in Node.js" required>
+                          <button type="submit" class="btn-primary" id="loop-submit-btn">
+                            <i class="fa-solid fa-play"></i> Run Loop
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  </div>
+
+                  <div class="crawler-terminal-card">
+                    <div class="terminal-header">
+                      <div class="terminal-dots">
+                        <span class="dot-red"></span>
+                        <span class="dot-yellow"></span>
+                        <span class="dot-green"></span>
+                      </div>
+                      <span class="terminal-title">Autonomous Agent Task Console</span>
+                      <button id="clear-loop-terminal" class="terminal-clear-btn" title="Clear Console"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                    <div class="terminal-body" id="loop-log">
+                      <div class="log-line system-msg">Autonomous Intelligence System v2.0 ready. Standing by, Sir...</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- AI Video Generator Panel (MoneyPrinterTurbo) -->
+              <div class="panel-content" id="panel-video-gen">
+                <div class="crawler-layout">
+                  <div class="crawler-form-card">
+                    <h3><i class="fa-solid fa-film"></i> MoneyPrinterTurbo AI Video Generator</h3>
+                    <p class="card-instruction">Draft a script, configure voice settings, select stock style theme, and generate high-impact social video content dynamically.</p>
+
+                    <form id="video-gen-form">
+                      <div class="form-group">
+                        <label for="video-script">Video Script / Transcript</label>
+                        <textarea id="video-script" rows="4" placeholder="Enter voiceover script text..." required style="width:100%; padding:0.8rem; border-radius:6px; background:rgba(15,23,42,0.8); border:1px solid var(--border-color); color:var(--text-primary); font-family:inherit; resize:vertical;"></textarea>
+                      </div>
+                      <div class="form-group-row" style="display:flex; gap:1rem; margin-top:1rem;">
+                        <div class="sub-form-group" style="flex:1;">
+                          <label for="video-voice">TTS Speaker Voice</label>
+                          <select id="video-voice" style="width:100%; padding:0.6rem; border-radius:6px; background:rgba(15,23,42,0.8); border:1px solid var(--border-color); color:var(--text-primary);">
+                            <option value="en-GB-RyanNeural">Ryan Neural (Male UK)</option>
+                            <option value="en-US-JennyNeural">Jenny Neural (Female US)</option>
+                            <option value="en-US-GuyNeural">Guy Neural (Male US)</option>
+                          </select>
+                        </div>
+                        <div class="sub-form-group" style="flex:1;">
+                          <label for="video-ratio">Aspect Ratio</label>
+                          <select id="video-ratio" style="width:100%; padding:0.6rem; border-radius:6px; background:rgba(15,23,42,0.8); border:1px solid var(--border-color); color:var(--text-primary);">
+                            <option value="9:16">Vertical 9:16 (Shorts/Reels)</option>
+                            <option value="16:9">Landscape 16:9 (YouTube)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-group" style="margin-top:1rem;">
+                        <label for="video-theme">Stock Video Theme Style</label>
+                        <select id="video-theme" style="width:100%; padding:0.6rem; border-radius:6px; background:rgba(15,23,42,0.8); border:1px solid var(--border-color); color:var(--text-primary);">
+                          <option value="tech">Technology / Cyberpunk</option>
+                          <option value="business">Enterprise / Analytics</option>
+                          <option value="nature">Scenic / Travel</option>
+                        </select>
+                      </div>
+                      <button type="submit" class="btn-primary" id="video-submit-btn" style="margin-top:1.5rem; width:100%;">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Render Video (MoneyPrinterTurbo)
+                      </button>
+                    </form>
+                  </div>
+
+                  <div class="crawler-terminal-card">
+                    <div class="terminal-header">
+                      <div class="terminal-dots">
+                        <span class="dot-red"></span>
+                        <span class="dot-yellow"></span>
+                        <span class="dot-green"></span>
+                      </div>
+                      <span class="terminal-title">MoneyPrinterTurbo Render Engine</span>
+                      <button id="clear-video-terminal" class="terminal-clear-btn" title="Clear Console"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                    <div class="terminal-body" id="video-log" style="display:flex; flex-direction:column; gap:0.5rem; justify-content:space-between; height: 100%;">
+                      <div id="video-console-output" style="overflow-y:auto; flex:1;">
+                        <div class="log-line system-msg">Video Pipeline initialized. Awaiting parameters, Sir...</div>
+                      </div>
+                      <div id="video-preview-container" class="hidden" style="margin-top:1rem; border-top:1px solid var(--border-color); padding-top:1rem; text-align:center; position:relative;">
+                        <h5 style="color:var(--accent-color); margin-bottom:0.5rem;"><i class="fa-solid fa-circle-check"></i> Render Successful!</h5>
+                        <div style="position:relative; display:inline-block; width:100%; max-width:320px; border-radius:6px; overflow:hidden; border:1px solid var(--border-color); background:#000;">
+                          <!-- Video theme visual overlay loop -->
+                          <video id="video-rendered-player" loop muted playsinline style="width:100%; height:auto; display:block; object-fit:cover;"></video>
+                          <!-- Text overlay for the generated script -->
+                          <div id="video-script-overlay" style="position:absolute; bottom:10%; left:5%; right:5%; background:rgba(0,0,0,0.7); color:#fff; padding:0.5rem; border-radius:4px; font-size:0.85rem; font-family:sans-serif; text-shadow:1px 1px 2px #000; pointer-events:none;"></div>
+                        </div>
+                        <!-- Separate audio track element -->
+                        <audio id="audio-rendered-player" controls style="width:100%; max-width:320px; margin-top:0.8rem;"></audio>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Side Slide-out System Dashboard -->
+    <aside id="system-dashboard" class="sidebar-dashboard">
+      <div class="dashboard-header">
+        <h3><i class="fa-solid fa-gears"></i> Engine Dashboard</h3>
+        <button id="close-dashboard" class="icon-btn-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="dashboard-body">
+        <div class="dashboard-card">
+          <h4>Index Overview</h4>
+          <div class="dashboard-stats-grid">
+            <div class="dash-stat">
+              <span class="dash-stat-val" id="dash-total-docs">-</span>
+              <span class="dash-stat-label">Pages</span>
+            </div>
+            <div class="dash-stat">
+              <span class="dash-stat-val" id="dash-total-terms">-</span>
+              <span class="dash-stat-label">Unique Terms</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-card">
+          <h4>Indexed Pages</h4>
+          <ul class="indexed-pages-list" id="dash-indexed-list">
+            <!-- JS inserts links -->
+          </ul>
+        </div>
+
+        <div class="dashboard-card">
+          <h4>Active Technologies</h4>
+          <ul class="tech-list">
+            <li><i class="fa-brands fa-node-js text-green"></i> <span>Runtime: Node.js</span></li>
+            <li><i class="fa-solid fa-server"></i> <span>Framework: Express</span></li>
+            <li><i class="fa-solid fa-code"></i> <span>Parsing: Cheerio & Axios</span></li>
+            <li><i class="fa-solid fa-chart-line"></i> <span>Ranking: Inverted TF-IDF</span></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>&copy; 2026 Antigravity Search Inc. Powered by Antigravity Core.</p>
+    </footer>
+
+  </div>
+
+  <!-- Agent Workspace Sidebar -->
+  <aside id="agent-workspace" class="sidebar-dashboard sidebar-workspace">
+    <div class="dashboard-header">
+      <h3><i class="fa-solid fa-robot"></i> <span id="workspace-agent-title">Agent Workspace</span></h3>
+      <button id="close-workspace" class="icon-btn-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="workspace-model-info">
+      <span class="active-model-tag"><i class="fa-solid fa-microchip"></i> <span id="workspace-active-model">Ollama:
+          qwen2.5-coder:1.5b</span></span>
+      <button id="workspace-settings-btn" class="settings-gear-btn" title="LLM Settings"><i
+          class="fa-solid fa-cog"></i></button>
+    </div>
+    <div class="workspace-body">
+      <div class="chat-container">
+        <div class="chat-messages" id="chat-messages">
+          <!-- Chat history will stream here -->
+        </div>
+        <div class="chat-input-area">
+          <textarea id="chat-input" placeholder="Ask this agent to resolve a task or query..." rows="1"></textarea>
+          <button id="chat-send-btn" class="btn-primary" title="Send Message"><i
+              class="fa-solid fa-paper-plane"></i></button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- LLM Configuration Modal -->
+  <div id="llm-settings-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-sliders"></i> LLM Configuration</h3>
+        <button id="close-settings-modal" class="modal-close-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="llm-settings-form">
+        <div class="form-group">
+          <label for="settings-provider">LLM Provider</label>
+          <select id="settings-provider">
+            <option value="ollama">Ollama (Local Models)</option>
+            <option value="nvidia">NVIDIA NIM (Cloud APIs)</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="group-ollama-url">
+          <label for="settings-ollama-url">Ollama Connection URL</label>
+          <input type="text" id="settings-ollama-url" placeholder="http://localhost:11434">
+        </div>
+
+        <div class="form-group">
+          <label for="settings-model">Model ID</label>
+          <input type="text" id="settings-model" placeholder="qwen2.5-coder:1.5b" required>
+          <small class="form-help">Enter the exact model ID installed locally on Ollama or hosted on NVIDIA NIM (e.g.
+            <code>nvidia/nemotron-3-8b-chat</code>).</small>
+        </div>
+
+        <div class="form-group" id="group-nvidia-key">
+          <label for="settings-nvidia-key">NVIDIA API Key</label>
+          <input type="password" id="settings-nvidia-key" placeholder="nvapi-...">
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
