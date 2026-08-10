@@ -217,5 +217,5 @@ Content-Type: application/json
 
 Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details.
 
-* **Created By**: Antigravity & Ghostshadow
+* **Created By**: Abu Zar Qureshi
 * **Branded For**: Achivex Platform
