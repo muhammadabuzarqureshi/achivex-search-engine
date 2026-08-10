@@ -1,6 +1,6 @@
 <div align="center">
 
-![Achivex Search Banner](public/banner.png)
+<img src="public/logo.png" alt="Achivex Logo" width="300" />
 
 # 🚀 ACHIVEX SEARCH ENGINE
 ### *Next-Generation Autonomous Web Crawler, Inverted Indexer & Cybernetic AI Agent Core*
