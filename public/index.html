@@ -4,9 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Antigravity Search - Intelligent Web Indexing & Discovery</title>
+  <title>Achivex Search - Intelligent Web Indexing & Discovery</title>
   <meta name="description"
-    content="Explore the web with Antigravity Search, an advanced indexing, full-text searching, and autonomous web crawling platform.">
+    content="Explore the web with Achivex Search, an advanced indexing, full-text searching, and autonomous web crawling platform.">
   <link rel="icon" href="logo.png?v=4" type="image/png">
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,7 +31,7 @@
     <!-- Top Header / Navigation Bar (Visible always, but layout changes) -->
     <header class="main-header">
       <div class="header-logo-section" id="header-logo-trigger">
-        <img src="logo.png?v=4" alt="Antigravity Logo" class="brand-logo-small" style="width: auto; height: 38px;">
+        <img src="logo.png?v=4" alt="Achivex Logo" class="brand-logo-small" style="width: auto; height: 38px;">
       </div>
 
       <div class="header-search-container hidden" id="header-search-container" style="display: flex; flex-direction: column; gap: 0.3rem;">
@@ -54,7 +54,7 @@
           <div style="display: flex; align-items: center; gap: 0.4rem;">
             <label class="premium-switch small tech-switch">
               <input type="checkbox" id="header-tech-toggle">
-              <span class="switch-slider" style="background-image: linear-gradient(45deg, #10b981, #059669);"></span>
+              <span class="switch-slider"></span>
             </label>
             <span style="font-size: 0.72rem; color: var(--text-secondary); font-weight: 500; letter-spacing: 0.2px;"><i class="fa-solid fa-code"></i> Tech Mode</span>
           </div>
@@ -78,7 +78,7 @@
       <section id="home-view" class="active-view">
         <div class="home-hero">
           <div class="logo-container">
-            <img src="logo.png?v=4" alt="Antigravity Logo Large" class="brand-logo-large animate-logo" style="width: auto; height: 160px; margin-bottom: 0;">
+            <img src="logo.png?v=4" alt="Achivex Logo Large" class="brand-logo-large animate-logo" style="width: auto; height: 160px; margin-bottom: 0;">
           </div>
 
           <p class="hero-description">An autonomous web crawling, indexing, and full-text ranking engine.</p>
@@ -107,7 +107,7 @@
               <div style="display: flex; align-items: center; gap: 0.5rem;">
                 <label class="premium-switch tech-switch">
                   <input type="checkbox" id="home-tech-toggle">
-                  <span class="switch-slider" style="background-image: linear-gradient(45deg, #10b981, #059669);"></span>
+                  <span class="switch-slider"></span>
                 </label>
                 <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 500; letter-spacing: 0.2px;"><i class="fa-solid fa-code"></i> Tech Mode</span>
               </div>
@@ -123,7 +123,7 @@
           <div class="home-stats-footer">
             <div class="stat-pill"><i class="fa-solid fa-database"></i> <span id="stat-pages-count">5</span> indexed
               documents</div>
-            <div class="stat-pill"><i class="fa-solid fa-bolt"></i> BM25 Relevance Scoring</div>
+            <div class="stat-pill"><i class="fa-solid fa-bolt"></i> TF-IDF Relevance Scoring</div>
           </div>
         </div>
       </section>
@@ -139,7 +139,7 @@
             <button class="tab-btn" data-tab="images"><i class="fa-solid fa-image"></i> Images</button>
             <button class="tab-btn" data-tab="crawler"><i class="fa-solid fa-spider"></i> Crawl Webpage</button>
             <button class="tab-btn" data-tab="autonomous-loop"><i class="fa-solid fa-brain"></i> Autonomous Loop</button>
-            <button class="tab-btn" data-tab="video-gen"><i class="fa-solid fa-film"></i> Video Generator</button>
+            <button class="tab-btn" data-tab="video-gen"><i class="fa-solid fa-film"></i> Voiceover Preview</button>
           </div>
 
           <!-- Main search content area -->
@@ -184,7 +184,7 @@
                   <div class="crawler-form-card">
                     <h3><i class="fa-solid fa-spider"></i> Crawl & Index New Page</h3>
                     <p class="card-instruction">Enter any valid web page URL to fetch, parse, index, and instantly add
-                      it to the Antigravity Search database.</p>
+                      it to the Achivex Search database.</p>
 
                     <form id="crawl-form">
                       <div class="form-group">
@@ -219,12 +219,12 @@
                         <span class="dot-yellow"></span>
                         <span class="dot-green"></span>
                       </div>
-                      <span class="terminal-title">AntigravitySpider terminal log</span>
+                      <span class="terminal-title">Crawler log</span>
                       <button id="clear-terminal" class="terminal-clear-btn" title="Clear Console"><i
                           class="fa-solid fa-trash-can"></i></button>
                     </div>
                     <div class="terminal-body" id="crawler-log">
-                      <div class="log-line system-msg">Antigravity WebCrawler v1.0 ready. Waiting for target URL...</div>
+                      <div class="log-line system-msg">Ready. Enter a page address to crawl.</div>
                     </div>
                   </div>
                 </div>
@@ -234,8 +234,8 @@
               <div class="panel-content" id="panel-autonomous-loop">
                 <div class="crawler-layout">
                   <div class="crawler-form-card">
-                    <h3><i class="fa-solid fa-brain"></i> Autonomous "God Mode" Agent Loop</h3>
-                    <p class="card-instruction">Specify a goal. The agent team will continuously plan, search, code, audit, and execute in a step-by-step loop to fulfill it.</p>
+                    <h3><i class="fa-solid fa-brain"></i> Agent Loop</h3>
+                    <p class="card-instruction">Give a goal. The AI writes a plan, looks in your index for related pages, writes code, and then checks it. The code is not run.</p>
 
                     <form id="agent-loop-form">
                       <div class="form-group">
@@ -261,7 +261,7 @@
                       <button id="clear-loop-terminal" class="terminal-clear-btn" title="Clear Console"><i class="fa-solid fa-trash-can"></i></button>
                     </div>
                     <div class="terminal-body" id="loop-log">
-                      <div class="log-line system-msg">Autonomous Intelligence System v2.0 ready. Standing by, Sir...</div>
+                      <div class="log-line system-msg">Ready. Needs Ollama or an NVIDIA key (see AI settings).</div>
                     </div>
                   </div>
                 </div>
@@ -271,18 +271,18 @@
               <div class="panel-content" id="panel-video-gen">
                 <div class="crawler-layout">
                   <div class="crawler-form-card">
-                    <h3><i class="fa-solid fa-film"></i> MoneyPrinterTurbo AI Video Generator</h3>
-                    <p class="card-instruction">Draft a script, configure voice settings, select stock style theme, and generate high-impact social video content dynamically.</p>
+                    <h3><i class="fa-solid fa-film"></i> Voiceover Preview</h3>
+                    <p class="card-instruction">Turn a script into a voice track with subtitles over an animated background. The text is sent to Microsoft's voice service. No video file is created.</p>
 
                     <form id="video-gen-form">
                       <div class="form-group">
                         <label for="video-script">Video Script / Transcript</label>
-                        <textarea id="video-script" rows="4" placeholder="Enter voiceover script text..." required style="width:100%; padding:0.8rem; border-radius:6px; background:rgba(15,23,42,0.8); border:1px solid var(--border-color); color:var(--text-primary); font-family:inherit; resize:vertical;"></textarea>
+                        <textarea id="video-script" rows="4" placeholder="Enter voiceover script text..." required style="width:100%; padding:0.8rem; border-radius:6px; background:var(--input-bg); border:1px solid var(--input-border); color:var(--text-primary); font-family:inherit; resize:vertical;"></textarea>
                       </div>
                       <div class="form-group-row" style="display:flex; gap:1rem; margin-top:1rem;">
                         <div class="sub-form-group" style="flex:1;">
                           <label for="video-voice">TTS Speaker Voice</label>
-                          <select id="video-voice" style="width:100%; padding:0.6rem; border-radius:6px; background:rgba(15,23,42,0.8); border:1px solid var(--border-color); color:var(--text-primary);">
+                          <select id="video-voice" style="width:100%; padding:0.6rem; border-radius:6px; background:var(--input-bg); border:1px solid var(--input-border); color:var(--text-primary);">
                             <option value="en-GB-RyanNeural">Ryan Neural (Male UK)</option>
                             <option value="en-US-JennyNeural">Jenny Neural (Female US)</option>
                             <option value="en-US-GuyNeural">Guy Neural (Male US)</option>
@@ -290,22 +290,22 @@
                         </div>
                         <div class="sub-form-group" style="flex:1;">
                           <label for="video-ratio">Aspect Ratio</label>
-                          <select id="video-ratio" style="width:100%; padding:0.6rem; border-radius:6px; background:rgba(15,23,42,0.8); border:1px solid var(--border-color); color:var(--text-primary);">
+                          <select id="video-ratio" style="width:100%; padding:0.6rem; border-radius:6px; background:var(--input-bg); border:1px solid var(--input-border); color:var(--text-primary);">
                             <option value="9:16">Vertical 9:16 (Shorts/Reels)</option>
                             <option value="16:9">Landscape 16:9 (YouTube)</option>
                           </select>
                         </div>
                       </div>
                       <div class="form-group" style="margin-top:1rem;">
-                        <label for="video-theme">Stock Video Theme Style</label>
-                        <select id="video-theme" style="width:100%; padding:0.6rem; border-radius:6px; background:rgba(15,23,42,0.8); border:1px solid var(--border-color); color:var(--text-primary);">
+                        <label for="video-theme">Background Style</label>
+                        <select id="video-theme" style="width:100%; padding:0.6rem; border-radius:6px; background:var(--input-bg); border:1px solid var(--input-border); color:var(--text-primary);">
                           <option value="tech">Technology / Cyberpunk</option>
                           <option value="business">Enterprise / Analytics</option>
                           <option value="nature">Scenic / Travel</option>
                         </select>
                       </div>
                       <button type="submit" class="btn-primary" id="video-submit-btn" style="margin-top:1.5rem; width:100%;">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> Render Video (MoneyPrinterTurbo)
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Create Preview
                       </button>
                     </form>
                   </div>
@@ -317,15 +317,15 @@
                         <span class="dot-yellow"></span>
                         <span class="dot-green"></span>
                       </div>
-                      <span class="terminal-title">MoneyPrinterTurbo Render Engine</span>
+                      <span class="terminal-title">Voiceover log</span>
                       <button id="clear-video-terminal" class="terminal-clear-btn" title="Clear Console"><i class="fa-solid fa-trash-can"></i></button>
                     </div>
                     <div class="terminal-body" id="video-log" style="display:flex; flex-direction:column; gap:0.5rem; justify-content:space-between; height: 100%;">
                       <div id="video-console-output" style="overflow-y:auto; flex:1;">
-                        <div class="log-line system-msg">Video Pipeline initialized. Awaiting parameters, Sir...</div>
+                        <div class="log-line system-msg">Ready. Needs edge-tts on the server (pip install edge-tts).</div>
                       </div>
                       <div id="video-preview-container" class="hidden" style="margin-top:1rem; border-top:1px solid var(--border-color); padding-top:1rem; text-align:center; position:relative;">
-                        <h5 style="color:var(--accent-color); margin-bottom:0.5rem;"><i class="fa-solid fa-circle-check"></i> Render Successful!</h5>
+                        <h5 style="color:var(--accent-color); margin-bottom:0.5rem;"><i class="fa-solid fa-circle-check"></i> Preview ready</h5>
                         <div style="position:relative; display:inline-block; width:100%; max-width:320px; border-radius:6px; overflow:hidden; border:1px solid var(--border-color); background:#000;">
                           <!-- Video theme visual overlay loop -->
                           <video id="video-rendered-player" loop muted playsinline style="width:100%; height:auto; display:block; object-fit:cover;"></video>
@@ -389,7 +389,7 @@
 
     <!-- Footer -->
     <footer class="app-footer">
-      <p>&copy; 2026 Antigravity Search Inc. Powered by Antigravity Core.</p>
+      <p>&copy; 2026 Achivex Search Engine. MIT License.</p>
     </footer>
 
   </div>
@@ -450,7 +450,10 @@
 
         <div class="form-group" id="group-nvidia-key">
           <label for="settings-nvidia-key">NVIDIA API Key</label>
-          <input type="password" id="settings-nvidia-key" placeholder="nvapi-...">
+          <input type="password" id="settings-nvidia-key" placeholder="nvapi-..." autocomplete="off">
+          <label style="display: flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; font-weight: 400;">
+            <input type="checkbox" id="settings-clear-key" style="width: auto;"> Delete the saved key
+          </label>
         </div>
 
         <div class="form-actions">

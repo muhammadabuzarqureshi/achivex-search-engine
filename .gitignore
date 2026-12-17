@@ -71,3 +71,7 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Generated voiceovers
+generated/
+index_data.json.*

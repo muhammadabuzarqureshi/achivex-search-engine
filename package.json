@@ -1,11 +1,13 @@
 {
   "name": "achivex-search-engine",
-  "version": "1.0.0",
-  "description": "A beautiful, functional search engine with web crawling and indexing capabilities, branded for Achivex.",
+  "version": "1.1.0",
+  "description": "A self-hosted search engine with a web crawler, full-text index, SEO audit and AI assistant.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "index:agents": "node index_repo.js",
+    "test": "node --test"
   },
   "keywords": [
     "search-engine",
@@ -13,12 +15,23 @@
     "indexer",
     "achivex"
   ],
-  "author": "Antigravity & Ghostshadow",
+  "author": "Muhammad Abu Zar Qureshi",
   "license": "MIT",
   "dependencies": {
     "axios": "^1.7.9",
     "cheerio": "^1.0.0-rc.12",
-    "cors": "^2.8.5",
-    "express": "^4.21.2"
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "robots-parser": "^3.1.2"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muhammadabuzarqureshi/achivex-search-engine.git"
+  },
+  "overrides": {
+    "css-what": "^8.1.0"
   }
 }

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DATA_FILE = path.join(__dirname, 'index_data.json');
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'index_data.json');
 const REPO_DIR = path.join(__dirname, 'agency-agents');
 
 // Helper to recursively find markdown files
@@ -93,8 +93,8 @@ function parseMarkdownFile(filePath) {
 function runIndexing() {
   console.log("Starting indexer for agency-agents repository...");
   
-  if (!fs.existsSync(REPO_DIR)) {
-    console.error(`Repository directory does not exist at: ${REPO_DIR}`);
+  if (!fs.existsSync(REPO_DIR) || fs.readdirSync(REPO_DIR).length === 0) {
+    console.error('The agency-agents folder is missing. Run: git submodule update --init');
     process.exit(1);
   }
 

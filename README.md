@@ -1,221 +1,109 @@
 <div align="center">
 
-<img src="public/logo.png" alt="Achivex Logo" width="300" />
+<img src="public/logo.png" alt="Achivex logo" width="260" />
 
-# 🚀 ACHIVEX SEARCH ENGINE
-### *Next-Generation Autonomous Web Crawler, Inverted Indexer & Cybernetic AI Agent Core*
+# Achivex Search Engine
 
+A self-hosted search engine with a web crawler, full-text index, SEO audit and AI assistant.
+
+[![Tests](https://github.com/muhammadabuzarqureshi/achivex-search-engine/actions/workflows/test.yml/badge.svg)](https://github.com/muhammadabuzarqureshi/achivex-search-engine/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-v18%2B-green.svg)](https://nodejs.org/)
-[![Express](https://img.shields.io/badge/Express-4.21-000000.svg)](https://expressjs.com/)
-[![Security Audit](https://img.shields.io/badge/Security-Strict_Zero_Leakage-brightgreen.svg)](#-zero-api-exposure-security-model)
-[![Autonomous Loop](https://img.shields.io/badge/Agent_Engine-God_Mode_SSE-purple.svg)](#-autonomous-god-mode-agent-loop)
-
----
 
 </div>
 
-## 🌌 Executive Summary
+## What it does
 
-**Achivex Search Engine** is a state-of-the-art hybrid search platform and autonomous agent runtime. It combines full-text inverted indexing, TF-IDF term scoring, multi-threaded Web Crawling, automated SEO Auditing, and Server-Sent Event (SSE) AI Agent execution loops powered by local LLMs (Ollama `qwen2.5-coder`) or high-performance cloud providers (NVIDIA NIM).
+| Feature | How it works |
+| :--- | :--- |
+| **Search** | Your own index, ranked with TF-IDF, plus live results from Wikipedia, Mojeek and Google News. Tech Mode uses GitHub and Stack Overflow. |
+| **Crawler** | Fetches a page you choose, follows its `robots.txt`, and adds it to the index. |
+| **SEO audit** | Scores each crawled page from 0 to 100: title, description, headings, alt text, canonical link, Open Graph and structured data. |
+| **Agent chat** | Chat with the built-in agent, or the [agency-agents](https://github.com/msitarzewski/agency-agents) collection, through Ollama or NVIDIA NIM. |
+| **Agent loop** | Plans, searches your index, writes code, runs pattern checks on it and asks the AI to review it. The code is never run. |
+| **Voiceover preview** | Turns a script into speech with edge-tts, shown with subtitles over an animated background. |
 
-Designed with a **Zero-API Leakage** architecture, Achivex Search Engine ensures zero credentials, secrets, or internal indexes are exposed to public endpoints or Git repositories.
+## Quick start
 
----
+You need [Node.js](https://nodejs.org/) 20.19 or newer.
 
-## ⚡ System Architecture
-
-The diagram below illustrates the end-to-end telemetry and execution architecture of the Achivex system:
-
-```mermaid
-flowchart TD
-    subgraph Client ["🖥️ Client Interface"]
-        UI["Cybernetic UI / Dashboard"]
-        SE["Search Bar & Suggestions"]
-        AgentUI["Jarvis Agent Chat & SSE Listener"]
-    end
-
-    subgraph Core ["⚙️ Express Backend Server (server.js)"]
-        Router["API Gateway / Middleware"]
-        Cache["⚡ Inverted Index & Cache Engine"]
-        Crawler["🕷️ Cheerio Web Crawler & Parser"]
-        SEO["📊 Comprehensive SEO Auditor"]
-        SecAudit["🛡️ Autonomous Security Auditor"]
-    end
-
-    subgraph Intelligence ["🧠 Hybrid LLM Intelligence Core"]
-        Ollama["🤖 Local Ollama (qwen2.5-coder)"]
-        Nvidia["⚡ NVIDIA NIM Cloud API"]
-        TTS["🎙️ Edge-TTS Neural Voice Engine"]
-    end
-
-    UI --> Router
-    SE --> Cache
-    Router --> Crawler
-    Crawler --> SEO
-    Crawler --> Cache
-    AgentUI <--> Router
-    Router <--> Ollama
-    Router <--> Nvidia
-    Router <--> SecAudit
-    Router --> TTS
+```bash
+git clone https://github.com/muhammadabuzarqureshi/achivex-search-engine.git
+cd achivex-search-engine
+npm install
+npm start
 ```
 
----
+Open <http://localhost:5000>.
 
-## 🌀 Autonomous "God Mode" Agent Loop
+Optional extras:
 
-The autonomous execution loop operates across 5 discrete phases to solve complex engineering queries, complete deep research, and deliver audited code artifacts in real-time over SSE.
+- **Local AI:** install [Ollama](https://ollama.com/) and run `ollama pull qwen2.5-coder:1.5b`.
+- **Cloud AI:** search for "agency team companion", select **Ask Agent**, then the gear icon, and save an NVIDIA NIM key.
+- **Voiceovers:** `pip install edge-tts`. Scripts are sent to Microsoft's online voice service.
+- **More agents:** `git submodule update --init`, then `npm run index:agents`, and restart the server.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as 👤 User / Engineer
-    participant Server as ⚙️ Achivex Core
-    participant Bloom as 🌸 Bloom Filter & Index
-    participant LLM as 🧠 Jarvis LLM (Ollama/NIM)
-    participant Auditor as 🛡️ Security Auditor
+## Settings
 
-    User->>Server: POST /api/agent/autonomous-loop (Goal)
-    Server-->>User: SSE event: planning (Formulating Execution Roadmap)
-    Server->>LLM: Generate Multi-step Architecture Plan
-    LLM-->>Server: Step-by-Step Roadmap
-    Server-->>User: SSE event: searching (Querying Index & Bloom Filter)
-    Server->>Bloom: Interrogate Inverted Index for Matches
-    Bloom-->>Server: Contextual References Matched
-    Server-->>User: SSE event: executing (Synthesizing Implementation)
-    Server->>LLM: Generate Functional Code Base
-    LLM-->>Server: Synthesized Code Blocks
-    Server-->>User: SSE event: auditing (Running SQLi & Secret Audit)
-    Server->>Auditor: Scan Code for Leaks & Infinite Loops
-    Auditor-->>Server: Audit Passed (0 Vulnerabilities)
-    Server-->>User: SSE event: done (Artifacts Delivered Successfully)
-```
+Set these as environment variables or in a `.env` file.
 
----
-
-## 🔥 Feature Matrix
-
-| Feature | Description | Architecture Highlights |
+| Name | Default | Meaning |
 | :--- | :--- | :--- |
-| **🔍 Hybrid Search Engine** | Fast term-frequency indexer with Bloom Filter optimization | Inverted Index, TF-IDF, Stopword Stripping, Title/Content Weighting |
-| **🕷️ Web Crawler & Indexer** | High-throughput web scraper with metadata extraction | Cheerio HTML parsing, Open Graph & Canonical Tag parsing, Image Discovery |
-| **📊 Dynamic SEO Auditor** | Real-time grade assignment (A+ to F) for any URL | Title length, Meta Description, H1 hierarchy, Alt tags, JSON-LD structured data |
-| **🤖 Dual LLM Integration** | Seamless switching between local and cloud AI | Ollama (`qwen2.5-coder:1.5b`) & NVIDIA NIM Stream Completion |
-| **🎥 Video & TTS Pipeline** | Neural voiceover renderer for automated content | Edge-TTS integration with selectable neural voices (`en-GB-RyanNeural`) |
-| **🛡️ Zero-Leak Security** | Multi-layer protection blocking token/key exposure | Comprehensive `.gitignore`, sanitized ENV fallbacks, strict config masking |
+| `PORT` | `5000` | Port to listen on |
+| `HOST` | `127.0.0.1` | Use `0.0.0.0` to accept other computers |
+| `ADMIN_TOKEN` | not set | Password for protected actions. Required for using them remotely |
+| `ALLOWED_ORIGINS` | not set | Other websites allowed to call the API, separated by commas |
+| `TRUST_PROXY` | not set | Number of proxies in front of the server, so rate limits see the real visitor |
+| `NVIDIA_API_KEY` | not set | Used when no key is saved in the settings window |
+| `EDGE_TTS_PATH` | `edge-tts` | Location of the edge-tts program |
+| `JARVIS_CONFIG_PATH` | `jarvis_config.json` | Where AI settings are stored |
 
----
+## Security
 
-## 🛠️ Performance Benchmarks & Data Flow
+- The server listens only on your own computer by default.
+- Crawling, AI, settings and voiceovers work only from that computer, or with `ADMIN_TOKEN`. Use HTTPS if you open the server to the internet.
+- The saved API key is never sent to the browser. It is stored as plain text in `jarvis_config.json`, which Git ignores.
+- The crawler refuses private and local addresses, also after redirects.
+- Text from crawled pages is escaped, and a content security policy blocks inline scripts.
+- Requests are rate limited per visitor.
 
-Below is an overview of query processing speeds and execution latency across subsystems:
+## How search works
 
-```
-[ User Search Request ] ────────► ( 0.8ms Cache Check ) ──► [ Cache Hit: Return JSON ]
-                                          │
-                                     ( Cache Miss )
-                                          │
-                                          ▼
-                         [ Inverted Index Evaluation ]
-                                          │ ( 3.2ms Scoring & Tokenization )
-                                          ▼
-                         [ Top 20 Ranked Results Sent ]
-```
-
----
-
-## 🔒 Zero-API Exposure Security Model
-
-Achivex Search Engine enforces strict zero-trust guardrails to prevent credentials or API tokens from leaking into code repositories or client-side assets:
-
-```
-┌─────────────────────────────────────────────────────────┐
-│              ZERO-LEAKAGE SECURITY LAYER                │
-├─────────────────────────────────────────────────────────┤
-│  ✓ Secrets / Credentials : Never written to public code │
-│  ✓ Environment Isolation : .env / .env.* blocked in Git  │
-│  ✓ Local Config Shield   : jarvis_config.json excluded  │
-│  ✓ Client-Side Security  : Public JavaScript is keyless │
-│  ✓ Runtime Auditing      : Automated secret leaks scan  │
-└─────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    URL[Page address] --> Robots[robots.txt and address check]
+    Robots --> Parse[Cheerio parser]
+    Parse --> Index[(Inverted index)]
+    Parse --> SEO[SEO report]
+    Query[Search] --> Index
+    Index --> Rank[TF-IDF ranking]
+    Query --> Web[Live web sources]
+    Rank --> Results
+    Web --> Results
 ```
 
----
+Words in a title count five times, in a description twice, and in the body once. Rare words score higher than common ones. A Bloom filter tells the crawler when an address is definitely new, so it can skip looking for an older copy.
 
-## 🚀 Quickstart & Installation
+## API reference
 
-### Prerequisites
-- **Node.js**: v18.0.0 or higher
-- **npm**: v9.0.0 or higher
-- *(Optional)* **Ollama**: Installed locally for offline LLM mode (`ollama run qwen2.5-coder:1.5b`)
+| Request | Protected | Purpose |
+| :--- | :---: | :--- |
+| `GET /api/search?q=node&universal=true&mode=general` | | Search. `universal` adds live results, `mode=tech` uses developer sources |
+| `GET /api/suggestions?q=no` | | Search suggestions |
+| `GET /api/search/github?q=chat` and `/api/search/apis?q=chat` | | GitHub repositories |
+| `POST /api/crawl` with `{"url": "https://example.com", "category": "web"}` | Yes | Index and audit a page |
+| `POST /api/agent/chat` with `{"agentId": "...", "prompt": "..."}` | Yes | Chat (event stream) |
+| `POST /api/agent/autonomous-loop` with `{"goal": "..."}` | Yes | Agent loop (event stream) |
+| `POST /api/video/render` with `{"script": "...", "voice": "en-GB-RyanNeural"}` | Yes | Create a voiceover |
+| `GET` and `POST /api/config` | Yes | Read or change AI settings |
 
-### Setup Instructions
+For protected requests from another computer, send `Authorization: Bearer <ADMIN_TOKEN>`.
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/ghostshadow/achivex-search-engine.git
-   cd achivex-search-engine
-   ```
+## Tests
 
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Start the development server**:
-   ```bash
-   npm run dev
-   ```
-
-4. **Access the web interface**:
-   Open `http://localhost:3000` in your web browser.
-
----
-
-## 📡 API Endpoint Reference
-
-### 1. Execute Search Query
-```http
-GET /api/search?q=search_term&category=web
-```
-*Returns ranked document matches with highlighted snippets and relevance scores.*
-
-### 2. Crawl & Audit Webpage
-```http
-POST /api/crawl
-Content-Type: application/json
-
-{
-  "url": "https://example.com",
-  "category": "web"
-}
-```
-*Scrapes target URL, indexes content, and returns an extensive SEO audit report.*
-
-### 3. Autonomous Execution Loop (SSE Stream)
-```http
-GET /api/agent/autonomous-loop?goal=Build+a+REST+API
-```
-*Streams 5-phase execution state events (`planning`, `searching`, `executing`, `auditing`, `done`).*
-
-### 4. Neural Video/Audio Voiceover
-```http
-POST /api/video/render
-Content-Type: application/json
-
-{
-  "script": "Welcome to Achivex Search Engine.",
-  "voice": "en-GB-RyanNeural",
-  "ratio": "16:9"
-}
+```bash
+npm test
 ```
 
----
+## License
 
-## 📄 License & Authors
-
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details.
-
-* **Created By**: Abu Zar Qureshi
-* **Branded For**: Achivex Platform
+[MIT](LICENSE). Created by [Muhammad Abu Zar Qureshi](https://github.com/muhammadabuzarqureshi).

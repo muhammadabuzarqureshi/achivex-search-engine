@@ -1,4 +1,4 @@
-// Antigravity Search Engine - Frontend Application Script
+// Achivex Search Engine - Frontend Application Script
 
 document.addEventListener('DOMContentLoaded', () => {
   // DOM Elements
@@ -57,6 +57,62 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // API base path (works relative to origin since we serve static files)
   const API_BASE = '';
+
+  // Protected actions need a token when the server is used from another computer.
+  // It is kept for this browser tab only.
+  const apiFetch = async (path, options = {}) => {
+    const send = () => {
+      const token = sessionStorage.getItem('adminToken');
+      const headers = { ...options.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+      return fetch(`${API_BASE}${path}`, { ...options, headers });
+    };
+    let response = await send();
+    if (response.status === 401) {
+      const token = window.prompt('Enter the admin token for this server:');
+      if (token) {
+        sessionStorage.setItem('adminToken', token.trim());
+        response = await send();
+        if (response.status === 401) sessionStorage.removeItem('adminToken');
+      }
+    }
+    return response;
+  };
+
+  const errorFrom = async (response, fallback) => {
+    try { return (await response.json()).error || fallback; } catch { return fallback; }
+  };
+
+  // Reads server-sent events from a fetch response: onEvent(name, dataText).
+  const readEvents = async (response, onEvent) => {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop();
+      for (const block of blocks) {
+        let name = 'message';
+        const data = [];
+        block.split('\n').forEach(line => {
+          if (line.startsWith('event:')) name = line.slice(6).trim();
+          if (line.startsWith('data:')) data.push(line.slice(5).trim());
+        });
+        if (data.length) onEvent(name, data.join('\n'));
+      }
+      if (done) return;
+    }
+  };
+
+  // Broken images: hide site icons, show the logo for picture results.
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset.failed) return;
+    img.dataset.failed = 'true';
+    if (img.dataset.onfail === 'hide') img.style.display = 'none';
+    if (img.dataset.onfail === 'logo') img.src = 'logo.png';
+  }, true);
 
   /* ==========================================================================
      Theme Management (Light / Dark Mode)
@@ -218,18 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dashTotalDocs.textContent = allDocumentsCache.length;
         statPagesCount.textContent = allDocumentsCache.length;
 
-        // Calculate estimated term count (rough estimate for UI display)
-        const uniqueTerms = new Set();
-        allDocumentsCache.forEach(d => {
-          const text = `${d.title} ${d.description}`.toLowerCase();
-          text.split(/\s+/).forEach(word => {
-            const clean = word.replace(/[^\w]/g, '');
-            if (clean.length > 2) uniqueTerms.add(clean);
-          });
-        });
-
-        // Add a scaling factor to represent backend inverted index size
-        dashTotalTerms.textContent = Math.max(uniqueTerms.size * 3, 142);
+        dashTotalTerms.textContent = data.totalTerms;
 
         // Populate list
         dashIndexedList.innerHTML = '';
@@ -238,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
           allDocumentsCache.forEach(doc => {
             const li = document.createElement('li');
-            li.innerHTML = `<a href="${doc.url}" target="_blank" title="${doc.url}">${doc.title || doc.url}</a>`;
+            li.innerHTML = `<a href="${safeUrl(doc.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHTML(doc.url)}">${escapeHTML(doc.title || doc.url)}</a>`;
             dashIndexedList.appendChild(li);
           });
         }
@@ -365,7 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
     suggestions.forEach(item => {
       const div = document.createElement('div');
       div.className = 'suggestion-item';
-      div.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i> <span>${item}</span>`;
+      div.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i> <span>${escapeHTML(item)}</span>`;
       div.addEventListener('click', () => {
         inputEl.value = item;
         hideSuggestions(dropdownEl);
@@ -410,7 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const response = await fetch(`${API_BASE}/api/search?q=`);
         const data = await response.json();
         if (data.results && data.results.length > 0) {
-          window.open(data.results[0].url, '_blank');
+          window.open(data.results[0].url, '_blank', 'noopener');
         }
       } catch (err) {
         console.error(err);
@@ -419,7 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const executeSearch = async () => {
-    resultsMetaSummary.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Searching the Antigravity index for "${escapeHTML(currentQuery)}"...`;
+    resultsMetaSummary.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Searching the Achivex index for "${escapeHTML(currentQuery)}"...`;
     webResultsList.innerHTML = `
       <div class="skeleton-card">
         <div class="skeleton-line skeleton-title"></div>
@@ -468,7 +513,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      resultsMetaSummary.innerHTML = `About ${data.totalResults} results (${searchTimeSeconds} seconds) for "${escapeHTML(currentQuery)}"`;
+      resultsMetaSummary.innerHTML = `${Number(data.totalResults)} results (${searchTimeSeconds} seconds) for "${escapeHTML(currentQuery)}"`;
 
       renderWebResults(data.results);
       renderImageResults(data.results);
@@ -511,7 +556,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const breadcrumbUrl = item.url.replace(/^https?:\/\//, '');
       const isAgent = item.url.toLowerCase().includes('agency-agents');
       const agentBtn = isAgent
-        ? `<button class="workspace-action-btn" data-agent-id="${item.id}" data-agent-title="${escapeHTML(item.title)}"><i class="fa-solid fa-comments"></i> Ask Agent</button>`
+        ? `<button class="workspace-action-btn" data-agent-id="${escapeHTML(item.id)}" data-agent-title="${escapeHTML(item.title)}"><i class="fa-solid fa-comments"></i> Ask Agent</button>`
         : '';
 
       const localBadge = item.isLocal
@@ -523,7 +568,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : '';
 
       const faviconImg = item.favicon
-        ? `<img src="${item.favicon}" alt="" style="width: 14px; height: 14px; object-fit: contain; margin-right: 0.3rem;" onerror="this.style.display='none';">`
+        ? `<img src="${safeUrl(item.favicon)}" alt="" style="width: 14px; height: 14px; object-fit: contain; margin-right: 0.3rem;" data-onfail="hide">`
         : '';
 
       card.innerHTML = `
@@ -534,16 +579,17 @@ document.addEventListener('DOMContentLoaded', () => {
           ${localBadge}
         </div>
         <h2 class="result-title">
-          <a href="${item.url}" target="_blank">${escapeHTML(item.title || item.url)}</a>
+          <a href="${safeUrl(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(item.title || item.url)}</a>
         </h2>
-        <p class="result-snippet">${item.snippet}</p>
+        <p class="result-snippet"></p>
         <div class="result-meta" style="display: flex; align-items: center; gap: 1rem; width: 100%;">
-          <span class="score-badge"><i class="fa-solid fa-arrow-trend-up"></i> Score: ${item.score}</span>
+          <span class="score-badge"><i class="fa-solid fa-arrow-trend-up"></i> Score: ${escapeHTML(item.score)}</span>
           <span>Crawled: ${new Date(item.crawledAt).toLocaleDateString()}</span>
           ${agentBtn}
           ${indexBtn}
         </div>
       `;
+      fillSnippet(card.querySelector('.result-snippet'), item.snippet);
       webResultsList.appendChild(card);
     });
   };
@@ -586,12 +632,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const card = document.createElement('div');
       card.className = 'image-card';
       card.addEventListener('click', () => {
-        window.open(img.pageUrl, '_blank');
+        const link = safeUrl(img.pageUrl);
+        if (link !== '#') window.open(img.pageUrl, '_blank', 'noopener');
       });
 
       card.innerHTML = `
         <div class="image-card-img-wrapper">
-          <img src="${img.imgUrl}" alt="${escapeHTML(img.pageTitle)}" loading="lazy" onerror="this.src='logo.png';">
+          <img src="${safeImage(img.imgUrl)}" alt="${escapeHTML(img.pageTitle)}" loading="lazy" data-onfail="logo">
         </div>
         <div class="image-card-info">
           <div class="image-card-title">${escapeHTML(img.pageTitle)}</div>
@@ -638,7 +685,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   clearTerminal.addEventListener('click', () => {
-    crawlerLog.innerHTML = `<div class="log-line system-msg">Antigravity WebCrawler v1.0 console cleared.</div>`;
+    crawlerLog.innerHTML = `<div class="log-line system-msg">Console cleared.</div>`;
   });
 
   crawlForm.addEventListener('submit', async (e) => {
@@ -652,19 +699,11 @@ document.addEventListener('DOMContentLoaded', () => {
     crawlSubmitBtn.disabled = true;
     crawlSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Crawling...`;
 
-    addLogLine(`INITIALIZING HTTP SPIDER AGENT...`, 'system-msg');
-    addLogLine(`Target URL resolving: ${escapeHTML(url)}`, 'info-msg');
-    addLogLine(`Assigned Search Class: ${category.toUpperCase()}`, 'info-msg');
-
-    // Simulate real web steps with timeouts for cool terminal visual effects
-    await sleep(400);
-    addLogLine(`CHECKING Robots.txt constraints... Allowed.`, 'info-msg');
-
-    await sleep(300);
-    addLogLine(`SENDING HTTP GET socket connection...`, 'info-msg');
+    addLogLine(`Crawling ${escapeHTML(url)} (category: ${escapeHTML(category)})`, 'system-msg');
+    addLogLine(`Checking robots.txt, then fetching the page...`, 'info-msg');
 
     try {
-      const response = await fetch(`${API_BASE}/api/crawl`, {
+      const response = await apiFetch('/api/crawl', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -673,17 +712,12 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Crawl request failed");
+        throw new Error(await errorFrom(response, 'Crawl request failed'));
       }
 
       const result = await response.json();
 
-      await sleep(500);
-      addLogLine(`HTML FETCH SUCCESS: Status 200 OK.`, 'success-msg');
-      addLogLine(`Parsing response document structure...`, 'info-msg');
-
-      await sleep(400);
+      addLogLine(`Page fetched and parsed.`, 'success-msg');
       addLogLine(`EXTRACTED TITLE: "${escapeHTML(result.document.title)}"`, 'success-msg');
       addLogLine(`EXTRACTED DESCRIPTION: "${escapeHTML(result.document.description)}"`, 'info-msg');
       addLogLine(`PARSED TEXT CONTENT: ${result.document.wordCount} indexable words identified.`, 'info-msg');
@@ -692,7 +726,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (result.document.seo) {
         const seo = result.document.seo;
 
-        await sleep(300);
         addLogLine(``, 'system-msg');
         addLogLine(`╔══════════════════════════════════════════════════════════════╗`, 'system-msg');
         addLogLine(`║         COMPREHENSIVE SEO AUDIT REPORT                      ║`, 'system-msg');
@@ -702,7 +735,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const gradeColor = seo.score >= 80 ? 'success-msg' : seo.score >= 60 ? 'info-msg' : 'error-msg';
         addLogLine(`SEO GRADE: ${seo.grade}  |  SCORE: ${seo.score}/100`, gradeColor);
 
-        await sleep(200);
         addLogLine(`─── META TAGS ─────────────────────────────────────────`, 'system-msg');
         addLogLine(`Title: "${escapeHTML(result.document.title)}" (${seo.titleLength} chars)`, seo.titleLength >= 30 && seo.titleLength <= 65 ? 'success-msg' : 'info-msg');
         addLogLine(`Description: ${seo.descriptionLength} chars`, seo.descriptionLength >= 120 && seo.descriptionLength <= 160 ? 'success-msg' : 'info-msg');
@@ -712,7 +744,6 @@ document.addEventListener('DOMContentLoaded', () => {
         addLogLine(`Viewport: ${seo.viewportMeta !== 'Not set' ? 'Present ✓' : 'Missing ✗'}`, seo.viewportMeta !== 'Not set' ? 'success-msg' : 'error-msg');
         addLogLine(`Charset: ${escapeHTML(seo.charset)}`, 'info-msg');
 
-        await sleep(200);
         addLogLine(`─── HEADINGS HIERARCHY ────────────────────────────────`, 'system-msg');
         if (Object.keys(seo.headings).length > 0) {
           Object.entries(seo.headings).forEach(([tag, count]) => {
@@ -722,24 +753,20 @@ document.addEventListener('DOMContentLoaded', () => {
           addLogLine(`  No heading tags found`, 'error-msg');
         }
 
-        await sleep(200);
         addLogLine(`─── IMAGES ────────────────────────────────────────────`, 'system-msg');
         addLogLine(`Total Images: ${seo.totalImages}`, 'info-msg');
         addLogLine(`Missing Alt Text: ${seo.missingAlts}`, seo.missingAlts === 0 ? 'success-msg' : 'error-msg');
 
-        await sleep(200);
         addLogLine(`─── SOCIAL & STRUCTURED DATA ──────────────────────────`, 'system-msg');
         addLogLine(`Open Graph: ${Object.keys(seo.openGraph).length > 0 ? Object.keys(seo.openGraph).length + ' properties ✓' : 'Not found ✗'}`, Object.keys(seo.openGraph).length > 0 ? 'success-msg' : 'info-msg');
         addLogLine(`Twitter Card: ${seo.hasTwitterCard ? 'Present ✓' : 'Not found'}`, seo.hasTwitterCard ? 'success-msg' : 'info-msg');
-        addLogLine(`Structured Data (JSON-LD): ${seo.structuredData.length > 0 ? seo.structuredData.join(', ') : 'None'}`, seo.structuredData.length > 0 ? 'success-msg' : 'info-msg');
+        addLogLine(`Structured Data (JSON-LD): ${seo.structuredData.length > 0 ? escapeHTML(seo.structuredData.join(', ')) : 'None'}`, seo.structuredData.length > 0 ? 'success-msg' : 'info-msg');
 
-        await sleep(200);
         addLogLine(`─── LINK ANALYSIS ─────────────────────────────────────`, 'system-msg');
         addLogLine(`Internal Links: ${seo.internalLinks}`, 'info-msg');
         addLogLine(`External Links: ${seo.externalLinks}`, 'info-msg');
         addLogLine(`Nofollow Links: ${seo.nofollowLinks}`, 'info-msg');
 
-        await sleep(200);
         if (seo.topKeywords && seo.topKeywords.length > 0) {
           addLogLine(`─── TOP KEYWORDS (by frequency) ───────────────────────`, 'system-msg');
           seo.topKeywords.forEach((kw, idx) => {
@@ -747,7 +774,6 @@ document.addEventListener('DOMContentLoaded', () => {
           });
         }
 
-        await sleep(200);
         if (seo.passed && seo.passed.length > 0) {
           addLogLine(`─── PASSED CHECKS (${seo.passed.length}) ─────────────────────────────`, 'system-msg');
           seo.passed.forEach(item => addLogLine(`  ✓ ${escapeHTML(item)}`, 'success-msg'));
@@ -761,13 +787,8 @@ document.addEventListener('DOMContentLoaded', () => {
         addLogLine(`═══════════════════════════════════════════════════════`, 'system-msg');
       }
 
-      await sleep(300);
-      addLogLine(`REBUILDING INVERTED INDEX... Mapping tokens...`, 'system-msg');
-
-      await sleep(500);
-      addLogLine(`[DATABASE SUCCESS] Document saved to storage (ID: ${result.document.id})`, 'success-msg');
-      addLogLine(`[ENGINE CORES] Global inverted index successfully updated.`, 'success-msg');
-      addLogLine(`Crawl task completed successfully!`, 'success-msg');
+      addLogLine(`Saved to the index (ID: ${escapeHTML(result.document.id)})`, 'success-msg');
+      addLogLine(`Done. You can search for this page now.`, 'success-msg');
 
       // Reset Form and Update Dashboard
       crawlUrl.value = '';
@@ -775,7 +796,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     } catch (err) {
       console.error(err);
-      addLogLine(`[CONNECTION FAILURE] URL crawl aborted.`, 'error-msg');
+      addLogLine(`The page was not indexed.`, 'error-msg');
       addLogLine(`REASON: ${escapeHTML(err.message)}`, 'error-msg');
     } finally {
       crawlSubmitBtn.disabled = false;
@@ -802,7 +823,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   clearLoopTerminal.addEventListener('click', () => {
-    loopLog.innerHTML = `<div class="log-line system-msg">Autonomous Console cleared. Standing by, Sir...</div>`;
+    loopLog.innerHTML = `<div class="log-line system-msg">Console cleared.</div>`;
   });
 
   agentLoopForm.addEventListener('submit', async (e) => {
@@ -813,60 +834,48 @@ document.addEventListener('DOMContentLoaded', () => {
     loopSubmitBtn.disabled = true;
     loopSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Executing...`;
     loopLog.innerHTML = '';
-    addLoopLogLine(`INITIALIZING AUTONOMOUS AGENT ORCHESTRATION PIPELINE...`, 'system-msg');
+    addLoopLogLine(`Starting the agent loop...`, 'system-msg');
 
-    const eventSource = new EventSource(`${API_BASE}/api/agent/autonomous-loop?goal=${encodeURIComponent(goal)}`);
-
-    eventSource.addEventListener('planning', (event) => {
-      const data = JSON.parse(event.data);
-      addLoopLogLine(`<strong style="color: var(--accent-color)">[1/4 PLANNING]</strong> ${escapeHTML(data.msg)}`, 'system-msg');
-      if (data.details) {
-        addLoopLogLine(`<pre style="background: rgba(15,23,42,0.8); padding: 0.6rem; border-radius: 4px; border: 1px solid var(--border-color); color: #c0caf5; margin-top: 0.3rem; font-size: 0.8rem; font-family: monospace; white-space: pre-wrap;">${escapeHTML(data.details)}</pre>`, 'info-msg');
-      }
-    });
-
-    eventSource.addEventListener('searching', (event) => {
-      const data = JSON.parse(event.data);
-      addLoopLogLine(`<strong style="color: #06b6d4">[2/4 SEARCHING]</strong> ${escapeHTML(data.msg)}`, 'system-msg');
-      if (data.details) {
-        addLoopLogLine(`<pre style="background: rgba(15,23,42,0.8); padding: 0.6rem; border-radius: 4px; border: 1px solid var(--border-color); color: #c0caf5; margin-top: 0.3rem; font-size: 0.8rem; font-family: monospace; white-space: pre-wrap;">${escapeHTML(data.details)}</pre>`, 'info-msg');
-      }
-    });
-
-    eventSource.addEventListener('executing', (event) => {
-      const data = JSON.parse(event.data);
-      addLoopLogLine(`<strong style="color: #10b981">[3/4 EXECUTING]</strong> ${escapeHTML(data.msg)}`, 'system-msg');
-      if (data.details) {
-        addLoopLogLine(`<pre style="background: rgba(15,23,42,0.8); padding: 0.6rem; border-radius: 4px; border: 1px solid var(--border-color); color: #22c55e; margin-top: 0.3rem; font-size: 0.85rem; font-family: monospace; white-space: pre-wrap; overflow-x: auto;">${escapeHTML(data.details)}</pre>`, 'success-msg');
-      }
-    });
-
-    eventSource.addEventListener('auditing', (event) => {
-      const data = JSON.parse(event.data);
-      addLoopLogLine(`<strong style="color: #eab308">[4/4 AUDITING]</strong> ${escapeHTML(data.msg)}`, 'system-msg');
-      if (data.details) {
-        addLoopLogLine(`<pre style="background: rgba(15,23,42,0.8); padding: 0.6rem; border-radius: 4px; border: 1px solid var(--border-color); color: #ff9e64; margin-top: 0.3rem; font-size: 0.8rem; font-family: monospace; white-space: pre-wrap;">${escapeHTML(data.details)}</pre>`, 'info-msg');
-      }
-    });
-
-    eventSource.addEventListener('done', (event) => {
-      const data = JSON.parse(event.data);
-      addLoopLogLine(`<strong style="color: #a855f7">[SUCCESS]</strong> ${escapeHTML(data.msg)}`, 'success-msg');
-      loopSubmitBtn.disabled = false;
-      loopSubmitBtn.innerHTML = `<i class="fa-solid fa-play"></i> Run Loop`;
-      eventSource.close();
-    });
-
-    eventSource.onerror = (err) => {
-      addLoopLogLine(`[STREAM ERROR] Autonomous pipeline disconnected or terminated.`, 'error-msg');
-      loopSubmitBtn.disabled = false;
-      loopSubmitBtn.innerHTML = `<i class="fa-solid fa-play"></i> Run Loop`;
-      eventSource.close();
+    const steps = {
+      planning: ['1/4 PLANNING', 'var(--accent-color)'],
+      searching: ['2/4 SEARCHING', '#06b6d4'],
+      executing: ['3/4 WRITING', '#10b981'],
+      auditing: ['4/4 CHECKING', '#eab308'],
+      done: ['DONE', '#a855f7'],
+      failed: ['FAILED', '#ef4444']
     };
+    let finished = false;
+
+    try {
+      const response = await apiFetch('/api/agent/autonomous-loop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ goal })
+      });
+      if (!response.ok) throw new Error(await errorFrom(response, 'The loop could not be started.'));
+
+      await readEvents(response, (name, text) => {
+        const step = steps[name];
+        if (!step) return;
+        const data = JSON.parse(text);
+        const type = name === 'failed' ? 'error-msg' : name === 'done' ? 'success-msg' : 'system-msg';
+        addLoopLogLine(`<strong style="color: ${step[1]}">[${step[0]}]</strong> ${escapeHTML(data.msg)}`, type);
+        if (data.details) {
+          addLoopLogLine(`<pre style="background: rgba(15,23,42,0.8); padding: 0.6rem; border-radius: 4px; border: 1px solid var(--border-color); color: #c0caf5; margin-top: 0.3rem; font-size: 0.8rem; font-family: monospace; white-space: pre-wrap; overflow-x: auto;">${escapeHTML(data.details)}</pre>`, 'info-msg');
+        }
+        if (name === 'done' || name === 'failed') finished = true;
+      });
+      if (!finished) throw new Error('The connection was lost before the loop finished.');
+    } catch (err) {
+      addLoopLogLine(escapeHTML(err.message), 'error-msg');
+    } finally {
+      loopSubmitBtn.disabled = false;
+      loopSubmitBtn.innerHTML = `<i class="fa-solid fa-play"></i> Run Loop`;
+    }
   });
 
   /* ==========================================================================
-     MoneyPrinterTurbo Video Generator Handlers
+     Voiceover Preview Handlers
      ========================================================================== */
   const videoGenForm = document.getElementById('video-gen-form');
   const videoScriptInput = document.getElementById('video-script');
@@ -1022,42 +1031,26 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!script) return;
 
     videoSubmitBtn.disabled = true;
-    videoSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Rendering Video...`;
+    videoSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Creating voiceover...`;
     videoPreviewContainer.classList.add('hidden');
     videoConsoleOutput.innerHTML = '';
 
-    addVideoLog(`INITIALIZING MONEYPRINTERTURBO MULTIMEDIA ENGINE...`, 'system-msg');
-    addVideoLog(`Loading voice voiceover parameters: ${voice}`, 'info-msg');
-    addVideoLog(`Target orientation: ${ratio === '9:16' ? 'Vertical (9:16)' : 'Landscape (16:9)'}`, 'info-msg');
-    addVideoLog(`Stock asset style: ${theme.toUpperCase()}`, 'info-msg');
-
-    await sleep(600);
-    addVideoLog(`COMPILING voice text transcript...`, 'info-msg');
+    addVideoLog(`Creating the voice track with ${escapeHTML(voice)}...`, 'system-msg');
 
     try {
-      const res = await fetch(`${API_BASE}/api/video/render`, {
+      const res = await apiFetch('/api/video/render', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ script, voice, ratio, theme })
+        body: JSON.stringify({ script, voice })
       });
 
       if (!res.ok) {
-        throw new Error('Failed to run edge-tts synthesis pipeline');
+        throw new Error(await errorFrom(res, 'The voiceover could not be created.'));
       }
 
       const data = await res.json();
       
-      await sleep(500);
-      addVideoLog(`TTS SYNTHESIS COMPLETED: Saved voice track output.`, 'success-msg');
-
-      await sleep(600);
-      addVideoLog(`Sourcing high-definition background clips for theme: ${theme.toUpperCase()}`, 'info-msg');
-
-      await sleep(800);
-      addVideoLog(`Merging audio and video tracks with MoneyPrinterTurbo overlay...`, 'system-msg');
-
-      await sleep(700);
-      addVideoLog(`[SUCCESS] Render finished. Compiled output to MP4 format.`, 'success-msg');
+      addVideoLog(`Voice track ready. The moving background is drawn in your browser.`, 'success-msg');
 
       // Setup audio source
       audioRenderedPlayer.src = data.audioUrl;
@@ -1084,6 +1077,8 @@ document.addEventListener('DOMContentLoaded', () => {
         videoCanvas.style.maxWidth = '100%';
       }
 
+      // Show the panel first: a hidden canvas has no size to draw on.
+      videoPreviewContainer.classList.remove('hidden');
       startVideoCanvasAnimation(theme, videoCanvas);
 
       // Synchronize video animation lifecycle with audio
@@ -1106,16 +1101,14 @@ document.addEventListener('DOMContentLoaded', () => {
         videoScriptOverlay.innerText = sentences[activeIdx] || '';
       };
 
-      videoPreviewContainer.classList.remove('hidden');
       audioRenderedPlayer.play().catch(() => {});
-      addVideoLog(`Video pipeline ready for playback, Sir.`, 'success-msg');
 
     } catch (err) {
-      addVideoLog(`[PIPELINE FAILURE] Video compilation aborted.`, 'error-msg');
+      addVideoLog(`The voiceover was not created.`, 'error-msg');
       addVideoLog(`REASON: ${escapeHTML(err.message)}`, 'error-msg');
     } finally {
       videoSubmitBtn.disabled = false;
-      videoSubmitBtn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Render Video (MoneyPrinterTurbo)`;
+      videoSubmitBtn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Create Preview`;
     }
   });
 
@@ -1138,6 +1131,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const settingsOllamaUrl = document.getElementById('settings-ollama-url');
   const settingsModel = document.getElementById('settings-model');
   const settingsNvidiaKey = document.getElementById('settings-nvidia-key');
+  const settingsClearKey = document.getElementById('settings-clear-key');
   const groupOllamaUrl = document.getElementById('group-ollama-url');
   const groupNvidiaKey = document.getElementById('group-nvidia-key');
 
@@ -1146,13 +1140,15 @@ document.addEventListener('DOMContentLoaded', () => {
   let jarvisConfig = {
     provider: 'ollama',
     model: 'qwen2.5-coder:1.5b',
-    nvidia_api_key: '',
+    has_nvidia_key: false,
     ollama_url: 'http://localhost:11434'
   };
 
   const fetchLLMConfig = async () => {
     try {
-      const response = await fetch(`${API_BASE}/api/config`);
+      // Plain fetch: do not ask visitors for a token just for opening the page.
+      const token = sessionStorage.getItem('adminToken');
+      const response = await fetch(`${API_BASE}/api/config`, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
       if (response.ok) {
         jarvisConfig = await response.json();
         updateModelTag();
@@ -1172,7 +1168,9 @@ document.addEventListener('DOMContentLoaded', () => {
     settingsProvider.value = jarvisConfig.provider;
     settingsOllamaUrl.value = jarvisConfig.ollama_url;
     settingsModel.value = jarvisConfig.model;
-    settingsNvidiaKey.value = jarvisConfig.nvidia_api_key;
+    settingsNvidiaKey.value = '';
+    settingsNvidiaKey.placeholder = jarvisConfig.has_nvidia_key ? 'A key is saved. Leave blank to keep it.' : 'nvapi-...';
+    settingsClearKey.checked = false;
     toggleProviderFields();
   };
 
@@ -1212,10 +1210,11 @@ document.addEventListener('DOMContentLoaded', () => {
       provider: settingsProvider.value,
       ollama_url: settingsOllamaUrl.value.trim(),
       model: settingsModel.value.trim(),
-      nvidia_api_key: settingsNvidiaKey.value.trim()
+      nvidia_api_key: settingsNvidiaKey.value.trim(),
+      clear_nvidia_key: settingsClearKey.checked
     };
     try {
-      const response = await fetch(`${API_BASE}/api/config`, {
+      const response = await apiFetch('/api/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updated)
@@ -1226,7 +1225,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateModelTag();
         closeSettingsModalView();
       } else {
-        alert("Failed to save configuration settings.");
+        alert(await errorFrom(response, 'The settings could not be saved.'));
       }
     } catch (err) {
       console.error("Save config error:", err);
@@ -1244,7 +1243,7 @@ document.addEventListener('DOMContentLoaded', () => {
     agentWorkspace.classList.add('active');
 
     // Welcome message
-    addChatBubble('assistant', `Hello, Sir. I am your specialized **${agentTitle}** agent. I am fully loaded with my operational parameters, critical rules, and success deliverables. How may I assist you with your project today?`);
+    addChatBubble('assistant', `Hello. I am the **${agentTitle}** agent. How can I help with your project?`);
 
     chatInput.value = '';
     chatInput.focus();
@@ -1311,7 +1310,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showTypingIndicator();
 
     try {
-      const response = await fetch(`${API_BASE}/api/agent/chat`, {
+      const response = await apiFetch('/api/agent/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1324,49 +1323,30 @@ document.addEventListener('DOMContentLoaded', () => {
       removeTypingIndicator();
 
       if (!response.ok) {
-        addChatBubble('system', 'Error: Failed to connect to agent backend.');
+        addChatBubble('system', await errorFrom(response, 'The agent could not be reached.'));
         return;
       }
 
       const assistantBubble = addChatBubble('assistant', '');
       let assistantContent = '';
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder('utf-8');
+      let failed = false;
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunkText = decoder.decode(value);
-        const lines = chunkText.split('\n');
-
-        for (const line of lines) {
-          const cleanLine = line.trim();
-          if (!cleanLine) continue;
-
-          if (cleanLine.startsWith('data: ')) {
-            const dataStr = cleanLine.substring(6);
-            if (dataStr === '[DONE]') break;
-
-            try {
-              const parsed = JSON.parse(dataStr);
-              if (parsed.error) {
-                assistantBubble.className = 'chat-bubble system';
-                assistantBubble.innerHTML = escapeHTML(parsed.error);
-                break;
-              }
-              if (parsed.content) {
-                assistantContent += parsed.content;
-                assistantBubble.innerHTML = parseMarkdown(assistantContent);
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-              }
-            } catch (e) {
-              // Ignore partial chunk parse failures
-            }
-          }
+      await readEvents(response, (name, text) => {
+        if (text === '[DONE]') return;
+        const parsed = JSON.parse(text);
+        if (parsed.error) {
+          failed = true;
+          addChatBubble('system', parsed.error);
+        } else if (parsed.content) {
+          assistantContent += parsed.content;
+          assistantBubble.innerHTML = parseMarkdown(assistantContent);
+          chatMessages.scrollTop = chatMessages.scrollHeight;
         }
-      }
+      });
+
+      if (!assistantContent) assistantBubble.remove();
+      if (failed || !assistantContent) return;
 
       chatHistory.push({ role: 'user', content: text });
       chatHistory.push({ role: 'assistant', content: assistantContent });
@@ -1419,7 +1399,7 @@ document.addEventListener('DOMContentLoaded', () => {
             crawlUrlInput.focus();
             // Automatically submit the crawl form
             setTimeout(() => {
-              crawlForm.dispatchEvent(new Event('submit'));
+              crawlForm.requestSubmit();
             }, 100);
           }
         }
@@ -1508,18 +1488,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
       card.innerHTML = `
         <div class="result-breadcrumbs" style="display: flex; align-items: center; gap: 0.5rem;">
-          <img src="${repo.avatar}" alt="${repo.owner}" style="width: 18px; height: 18px; border-radius: 50%;">
+          <img src="${safeUrl(repo.avatar)}" alt="${escapeHTML(repo.owner)}" style="width: 18px; height: 18px; border-radius: 50%;">
           <span>github.com/${escapeHTML(repo.owner)}</span>
         </div>
         <h2 class="result-title">
-          <a href="${repo.url}" target="_blank">${escapeHTML(repo.owner)} / ${escapeHTML(repo.title)}</a>
+          <a href="${safeUrl(repo.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(repo.owner)} / ${escapeHTML(repo.title)}</a>
         </h2>
         <p class="result-snippet">${escapeHTML(repo.description)}</p>
         <div class="result-meta">
           <span class="score-badge" style="background: rgba(234, 179, 8, 0.1); color: #eab308; border-color: rgba(234, 179, 8, 0.25);">
-            <i class="fa-solid fa-star"></i> Stars: ${repo.score.toLocaleString()}
+            <i class="fa-solid fa-star"></i> Stars: ${Number(repo.score).toLocaleString()}
           </span>
-          <a href="${repo.url}" target="_blank" class="workspace-action-btn" style="text-decoration: none; display: inline-flex; margin-left: auto;">
+          <a href="${safeUrl(repo.url)}" target="_blank" rel="noopener noreferrer" class="workspace-action-btn" style="text-decoration: none; display: inline-flex; margin-left: auto;">
             <i class="fa-brands fa-github"></i> View Repository
           </a>
         </div>
@@ -1529,18 +1509,44 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // Helper utility functions
-  function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
   function escapeHTML(str) {
-    if (!str) return '';
-    return str
+    if (str === null || str === undefined) return '';
+    return String(str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  }
+
+  // Only web links are allowed; anything else (javascript: and so on) becomes "#".
+  function safeUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'http:' || url.protocol === 'https:' ? escapeHTML(url.href) : '#';
+    } catch {
+      return '#';
+    }
+  }
+
+  function safeImage(value) {
+    if (value === 'logo.png') return value;
+    return /^data:image\/(png|jpe?g|gif|webp);/i.test(value) ? escapeHTML(value) : safeUrl(value);
+  }
+
+  // Shows snippet text and its highlight marks, and nothing else from the HTML.
+  function fillSnippet(element, html) {
+    const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    parsed.body.childNodes.forEach(node => {
+      if (node.nodeName === 'MARK') {
+        const mark = document.createElement('mark');
+        mark.className = 'highlight';
+        mark.textContent = node.textContent;
+        element.appendChild(mark);
+      } else {
+        element.appendChild(document.createTextNode(node.textContent));
+      }
+    });
   }
 
   // Synchronize universal search toggles
@@ -1551,6 +1557,11 @@ document.addEventListener('DOMContentLoaded', () => {
     headerUniversalToggle.addEventListener('change', () => {
       homeUniversalToggle.checked = headerUniversalToggle.checked;
     });
+  }
+
+  if (homeTechToggle && headerTechToggle) {
+    homeTechToggle.addEventListener('change', () => { headerTechToggle.checked = homeTechToggle.checked; });
+    headerTechToggle.addEventListener('change', () => { homeTechToggle.checked = headerTechToggle.checked; });
   }
 
   // Init theme

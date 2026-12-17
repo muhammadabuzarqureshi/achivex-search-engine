@@ -118,14 +118,14 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 2rem;
+  padding: 0.6rem 2rem;
   border-bottom: 1px solid var(--card-border);
-  background-color: rgba(var(--bg-color), 0.8);
+  background-color: var(--bg-color);
   backdrop-filter: blur(12px);
   position: sticky;
   top: 0;
   z-index: 100;
-  height: 70px;
+  min-height: 70px;
 }
 
 .header-logo-section {
@@ -1489,6 +1489,15 @@ mark.highlight {
   transform: translateX(20px);
   background-color: var(--accent-color);
   box-shadow: 0 0 8px rgba(var(--accent-color-rgb), 0.6);
+}
+
+.premium-switch.tech-switch input:checked + .switch-slider {
+  background-color: rgba(16, 185, 129, 0.15);
+  border-color: #10b981;
+}
+
+.premium-switch.tech-switch input:checked + .switch-slider:before {
+  background-color: #10b981;
 }
 
 /* Smaller header variation */

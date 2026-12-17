@@ -1,15 +1,45 @@
 const express = require('express');
-const cors = require('cors');
 const axios = require('axios');
 const cheerio = require('cheerio');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
+const { spawn } = require('child_process');
+const { rateLimit } = require('express-rate-limit');
+
+// Read settings from a local .env file when there is one.
+try { process.loadEnvFile(path.join(__dirname, '.env')); } catch { /* no .env file */ }
+
+const { blockCrossSite, requireAdmin, securityHeaders } = require('./lib/security');
+const { fetchPage, BlockedAddressError } = require('./lib/safe-fetch');
+const { escapeHtml, toText, highlight } = require('./lib/text');
+const { readConfig, publicConfig, updateConfig } = require('./lib/config');
+const { streamChat } = require('./lib/llm');
+const { auditCode } = require('./lib/code-audit');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const HOST = process.env.HOST || '127.0.0.1';
+const API_USER_AGENT = 'AchivexSearchEngine/1.0 (https://github.com/muhammadabuzarqureshi/achivex-search-engine)';
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
 
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+
+const limiter = (limit) => rateLimit({
+  windowMs: 60 * 1000,
+  limit: Number(process.env.RATE_LIMIT) || limit,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
+  message: { error: 'Too many requests. Please wait a minute and try again.' }
+});
+const searchLimit = limiter(120);
+const heavyLimit = limiter(20);
+
+app.use(securityHeaders);
+app.use('/api', blockCrossSite(ALLOWED_ORIGINS));
+app.use(express.json({ limit: '200kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Stop words to filter out during tokenization
@@ -69,26 +99,26 @@ const urlBloomFilter = new BloomFilter(2000, 4);
 // In-Memory Search Engine Database
 let documents = [];
 let invertedIndex = Object.create(null);
-const DATA_FILE = path.join(__dirname, 'index_data.json');
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'index_data.json');
 
 // Initial seed data
 const SEED_DOCUMENTS = [
   {
     id: "seed-1",
-    url: "https://antigravitysearch.com/about",
-    title: "Antigravity Search - Future of Information Retrieval",
-    description: "Antigravity Search provides next-generation CRM, ERP, and automation tools designed to optimize business workflow and boost productivity.",
-    content: "Antigravity Search is a leader in business automation and digital operations. We build clean, high-performance systems including CRM modules, ERP management interfaces, and secure authorization gateways. Our mission is to streamline complex workflows, improve communication, and ensure data integrity. With state-of-the-art UI/UX, we make enterprise software feel intuitive, responsive, and blazing fast. Our customers range from fast-growing startups to enterprise businesses seeking unified operational frameworks.",
+    url: "https://github.com/muhammadabuzarqureshi/achivex-search-engine",
+    title: "Achivex Search Engine - Crawl, Index and Search Your Own Pages",
+    description: "Achivex is a small self-hosted search engine with a web crawler, an inverted index, an SEO audit and an AI assistant.",
+    content: "Achivex Search Engine is an open source project written in Node.js. It crawls web pages you choose, stores their text, and builds an inverted index for full-text search. Results are ranked with TF-IDF scoring, where words in the title count more than words in the description or the body. It can also show live results from Wikipedia, Mojeek and Google News, audit a page for SEO problems, and connect to an AI model through Ollama or NVIDIA NIM.",
     category: "company",
     images: ["logo.png"],
     crawledAt: new Date().toISOString()
   },
   {
     id: "seed-2",
-    url: "https://antigravitysearch.com/products/crm-erp",
-    title: "Antigravity Search Enterprise ERP & CRM Suite",
-    description: "Discover how the Antigravity Search CRM and ERP platforms help businesses track leads, manage customer relations, and handle inventory.",
-    content: "The Antigravity Search CRM (Customer Relationship Management) is built with Spring Boot and React, offering seamless user management, email notifications, client tracking, and secure authentication. The ERP (Enterprise Resource Planning) platform allows automated billing, supplier management, and visual analytics dashboards. By integrating CRM and ERP, companies can scale operations without complexity. Features include customer pipelines, lead scoring, financial tracking, automated reporting, and role-based permissions.",
+    url: "https://github.com/muhammadabuzarqureshi/achivex-search-engine#api-reference",
+    title: "Achivex API Reference",
+    description: "Endpoints for searching, crawling, SEO audits, AI chat and voiceovers.",
+    content: "The Achivex API has public endpoints for search and suggestions, and protected endpoints for crawling, AI chat, settings and voiceovers. Protected endpoints work only from the computer running the server, unless an admin token is set. Requests are rate limited. Crawling refuses private and local network addresses and follows robots.txt.",
     category: "products",
     images: ["logo.png"],
     crawledAt: new Date().toISOString()
@@ -115,11 +145,11 @@ const SEED_DOCUMENTS = [
   },
   {
     id: "seed-5",
-    url: "https://antigravitysearch.com/design/guidelines",
-    title: "Antigravity Search Premium UI/UX Design Guidelines",
-    description: "A framework for building stunning, highly interactive web applications with glassmorphism, glowing states, and responsive layouts.",
-    content: "Premium web design is not just about functionality; it is about creating an emotional connection. By combining rich color palettes (like dark slate, electric violet, and gold accents) with smooth micro-animations, glassmorphism card layouts, and responsive grids, we can design interfaces that feel alive. Hover states should feel organic, transitions should be fluid, and default system fonts should be replaced with high-quality typography like Inter or Outfit. Consistent padding, drop shadows, and subtle gradients elevate design aesthetics.",
-    category: "company",
+    url: "https://github.com/muhammadabuzarqureshi/achivex-search-engine#how-search-works",
+    title: "How Achivex Ranks Search Results",
+    description: "An explanation of tokenization, stop words, the inverted index and TF-IDF scoring.",
+    content: "Achivex splits text into words and removes common stop words. Each remaining word points to the documents that contain it, which is called an inverted index. A title match counts five times, a description match twice and a body match once. Rare words score higher than common ones, because inverse document frequency rewards words found in few documents. Prefix matching lets a search for crawl also find crawler and crawling.",
+    category: "guides",
     images: ["logo.png"],
     crawledAt: new Date().toISOString()
   },
@@ -155,33 +185,22 @@ COLLABORATION WORKFLOW:
 
 // Load data or seed it
 function loadDatabase() {
+  let saved = [];
   if (fs.existsSync(DATA_FILE)) {
     try {
-      const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-      documents = data.documents || [];
-      console.log(`Loaded ${documents.length} documents from ${DATA_FILE}`);
+      saved = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')).documents || [];
+      console.log(`Loaded ${saved.length} documents from ${DATA_FILE}`);
     } catch (e) {
-      console.error("Error reading database file, resetting to seed data:", e);
-      documents = [...SEED_DOCUMENTS];
-      saveDatabase();
+      const backup = `${DATA_FILE}.broken-${Date.now()}`;
+      fs.renameSync(DATA_FILE, backup);
+      console.error(`The index file could not be read. It was kept as ${backup}. Reason: ${e.message}`);
     }
-  } else {
-    documents = [...SEED_DOCUMENTS];
-    saveDatabase();
   }
 
-  // Ensure all seed documents are present in the loaded database
-  let databaseUpdated = false;
-  SEED_DOCUMENTS.forEach(seed => {
-    if (!documents.some(doc => doc.id === seed.id)) {
-      documents.push(seed);
-      databaseUpdated = true;
-    }
-  });
-
-  if (databaseUpdated) {
-    saveDatabase();
-  }
+  // Seed documents always come from the code, everything else from the saved file.
+  const seedIds = new Set(SEED_DOCUMENTS.map(seed => seed.id));
+  documents = [...SEED_DOCUMENTS, ...saved.filter(doc => doc && doc.id && !seedIds.has(doc.id))];
+  saveDatabase();
 
   // Populate Bloom Filter with all indexed URLs
   documents.forEach(doc => {
@@ -195,7 +214,9 @@ function loadDatabase() {
 
 function saveDatabase() {
   try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify({ documents }, null, 2), 'utf8');
+    // Write to a second file first, so a crash cannot leave a half-written index.
+    fs.writeFileSync(`${DATA_FILE}.tmp`, JSON.stringify({ documents }, null, 2), 'utf8');
+    fs.renameSync(`${DATA_FILE}.tmp`, DATA_FILE);
   } catch (e) {
     console.error("Error writing database file:", e);
   }
@@ -219,7 +240,7 @@ function buildInvertedIndex() {
     const descTokens = tokenize(doc.description);
     const contentTokens = tokenize(doc.content);
 
-    const termCounts = {};
+    const termCounts = Object.create(null);
 
     // Weight terms: title counts 5x, description 2x, content 1x
     titleTokens.forEach(token => {
@@ -253,7 +274,7 @@ function searchIndex(query) {
     return documents.map(d => ({ doc: d, score: 0 }));
   }
 
-  const scores = {}; // docId -> score
+  const scores = Object.create(null); // docId -> score
   const totalDocs = documents.length;
 
   queryTokens.forEach(token => {
@@ -304,11 +325,12 @@ function searchIndex(query) {
   return results.sort((a, b) => b.score - a.score);
 }
 
-// Generate Snippet with Highlighting
+// Generate a snippet. The result is safe HTML: page text is escaped.
 function generateSnippet(content, query) {
   const queryTokens = tokenize(query);
-  if (queryTokens.length === 0 || !content) {
-    return content.substring(0, 160) + '...';
+  if (!content) return '';
+  if (queryTokens.length === 0) {
+    return escapeHtml(content.substring(0, 160)) + '...';
   }
 
   const contentLower = content.toLowerCase();
@@ -334,14 +356,7 @@ function generateSnippet(content, query) {
   if (bestIndex > 0) snippet = '...' + snippet;
   if (bestIndex + 170 < content.length) snippet = snippet + '...';
 
-  // Highlight terms (wrap in mark tags)
-  // Escaping regex characters in query tokens
-  queryTokens.forEach(token => {
-    const escapedToken = token.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-    const regex = new RegExp(`\\b(${escapedToken})\\b`, 'gi');
-    snippet = snippet.replace(regex, '<mark class="highlight">$1</mark>');
-  });
-  return snippet;
+  return highlight(snippet, queryTokens);
 }
 
 // Initialize database
@@ -376,7 +391,7 @@ async function searchUniversalWeb(query) {
             url: url,
             title: title,
             description: snippet,
-            snippet: snippet,
+            snippet: escapeHtml(snippet),
             category: 'web',
             images: [],
             favicon: favicon,
@@ -398,24 +413,26 @@ async function searchUniversalWeb(query) {
     try {
       const res = await axios.get(url, {
         headers: {
-          'User-Agent': 'AntigravitySearchEngine/1.0 (contact@antigravitysearch.com)'
+          'User-Agent': API_USER_AGENT
         },
         timeout: 5000
       });
       if (res.data && res.data.query && res.data.query.search) {
         return res.data.query.search.map((item, i) => {
-          const cleanSnippet = item.snippet
-            .replace(/<span class="searchmatch">/g, '<mark class="highlight">')
-            .replace(/<\/span>/g, '</mark>')
-            .replace(/&quot;/g, '"')
-            .replace(/&#039;/g, "'")
-            .replace(/&amp;/g, '&');
+          // Keep only Wikipedia's match markers; decode and re-escape the rest.
+          const marked = item.snippet
+            .replace(/<span class="searchmatch">/g, '\u0001')
+            .replace(/<\/span>/g, '\u0002');
+          const plain = cheerio.load(marked, null, false).text();
+          const cleanSnippet = escapeHtml(plain)
+            .replace(/\u0001/g, '<mark class="highlight">')
+            .replace(/\u0002/g, '</mark>');
           const pageUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, '_'))}`;
           return {
             id: `web-wiki-${i}-${Date.now()}`,
             url: pageUrl,
             title: `${item.title} - Wikipedia`,
-            description: cleanSnippet + '...',
+            description: plain.replace(/[\u0001\u0002]/g, '') + '...',
             snippet: cleanSnippet + '...',
             category: 'web',
             images: [],
@@ -440,49 +457,33 @@ async function searchUniversalWeb(query) {
         headers: { 'User-Agent': 'Mozilla/5.0' },
         timeout: 5000
       });
+      const $ = cheerio.load(res.data, { xml: true });
       const items = [];
-      const itemRegex = /<item>([\s\S]*?)<\/item>/g;
-      let match;
-      let i = 0;
-      while ((match = itemRegex.exec(res.data)) !== null && i < 10) {
-        const itemContent = match[1];
-        const titleMatch = itemContent.match(/<title>([\s\S]*?)<\/title>/);
-        const linkMatch = itemContent.match(/<link>([\s\S]*?)<\/link>/);
-        const pubDateMatch = itemContent.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
-        const sourceMatch = itemContent.match(/<source[^>]*>([\s\S]*?)<\/source>/);
-        
-        if (titleMatch && linkMatch) {
-          let title = titleMatch[1].replace(/<!\[CDATA\[/g, '').replace(/\]\]>/g, '').trim();
-          const pageUrl = linkMatch[1].trim();
-          const pubDate = pubDateMatch ? pubDateMatch[1].trim() : '';
-          const source = sourceMatch ? sourceMatch[1].trim() : 'News';
-          
-          let cleanTitle = title;
-          const sourceSuffix = ` - ${source}`;
-          if (cleanTitle.endsWith(sourceSuffix)) {
-            cleanTitle = cleanTitle.substring(0, cleanTitle.length - sourceSuffix.length);
-          }
-          
-          let hostname = '';
-          try { hostname = new URL(pageUrl).hostname; } catch (e) {}
-          const favicon = hostname ? `https://icons.duckduckgo.com/ip3/${hostname}.ico` : '';
+      $('item').slice(0, 10).each((i, el) => {
+        const title = $(el).find('title').text().trim();
+        const pageUrl = $(el).find('link').text().trim();
+        if (!title || !pageUrl) return;
+        const pubDate = $(el).find('pubDate').text().trim();
+        const source = $(el).find('source').text().trim() || 'News';
+        const suffix = ` - ${source}`;
+        let hostname = '';
+        try { hostname = new URL(pageUrl).hostname; } catch (e) {}
+        const summary = `Published via ${source} on ${pubDate}.`;
 
-          items.push({
-            id: `web-news-${i}-${Date.now()}`,
-            url: pageUrl,
-            title: cleanTitle,
-            description: `Published via ${source} on ${pubDate}.`,
-            snippet: `Published via ${source} on ${pubDate}.`,
-            category: 'web',
-            images: [],
-            favicon: favicon,
-            crawledAt: new Date().toISOString(),
-            score: (0.90 - i * 0.05).toFixed(2),
-            isLocal: false
-          });
-          i++;
-        }
-      }
+        items.push({
+          id: `web-news-${i}-${Date.now()}`,
+          url: pageUrl,
+          title: title.endsWith(suffix) ? title.slice(0, -suffix.length) : title,
+          description: summary,
+          snippet: escapeHtml(summary),
+          category: 'web',
+          images: [],
+          favicon: hostname ? `https://icons.duckduckgo.com/ip3/${hostname}.ico` : '',
+          crawledAt: new Date().toISOString(),
+          score: (0.90 - i * 0.05).toFixed(2),
+          isLocal: false
+        });
+      });
       return items;
     } catch (err) {
       console.warn(`Google News query failed for "${q}":`, err.message);
@@ -530,25 +531,20 @@ async function searchUniversalWeb(query) {
   return merged;
 }
 
-// Fallback search (not needed since searchUniversalWeb is multi-source, but kept for compatibility)
-async function searchUniversalWebLite(query) {
-  return [];
-}
-
 async function searchTechWeb(query) {
   if (!query) return [];
   
   const searchGitHub = async (q) => {
     const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(q)}&per_page=5`;
     try {
-      const res = await axios.get(url, { headers: { 'User-Agent': 'AntigravitySearchEngine/1.0' }, timeout: 5000 });
+      const res = await axios.get(url, { headers: { 'User-Agent': API_USER_AGENT }, timeout: 5000 });
       if (res.data && res.data.items) {
         return res.data.items.map((item, i) => ({
           id: `web-gh-${item.id}-${Date.now()}`,
           url: item.html_url,
           title: `${item.full_name} (GitHub)`,
           description: item.description || 'No description available',
-          snippet: `⭐ ${item.stargazers_count} | 🍴 ${item.forks_count} | ${item.language || 'Code'} - ${item.description || ''}`,
+          snippet: escapeHtml(`⭐ ${item.stargazers_count} | 🍴 ${item.forks_count} | ${item.language || 'Code'} - ${item.description || ''}`),
           category: 'tech',
           images: [item.owner.avatar_url],
           favicon: 'https://github.githubassets.com/favicons/favicon.png',
@@ -572,9 +568,9 @@ async function searchTechWeb(query) {
         return res.data.items.map((item, i) => ({
           id: `web-so-${item.question_id}-${Date.now()}`,
           url: item.link,
-          title: `Q: ${item.title} - Stack Overflow`,
+          title: `Q: ${cheerio.load(item.title, null, false).text()} - Stack Overflow`,
           description: `Answers: ${item.answer_count} | Score: ${item.score} | Tags: ${item.tags.join(', ')}`,
-          snippet: `Answers: ${item.answer_count} | Score: ${item.score} | Tags: ${item.tags.join(', ')}`,
+          snippet: escapeHtml(`Answers: ${item.answer_count} | Score: ${item.score} | Tags: ${item.tags.join(', ')}`),
           category: 'tech',
           images: [],
           favicon: 'https://cdn.sstatic.net/Sites/stackoverflow/Img/favicon.ico',
@@ -611,6 +607,7 @@ loadDatabase();
 
 const searchCache = new Map();
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const CACHE_MAX = 500;
 
 setInterval(() => {
   const now = Date.now();
@@ -619,7 +616,7 @@ setInterval(() => {
       searchCache.delete(key);
     }
   }
-}, 60000);
+}, 60000).unref();
 
 // 1. Search Endpoint
 function checkNSFW(query) {
@@ -642,8 +639,8 @@ function checkNSFW(query) {
   // Adult / NSFW keywords
   const nsfwKeywords = [
     'porn', 'pornography', 'xxx', 'sex', 'erotica', 'hentai', 'nsfw', 'naked', 'nudity', 
-    'erotic', 'sensual', 'arousal', 'milf', 'fetish', 'bds m', 'strip', 'grindr', 'tinder sex', 
-    'sexual', 'intercourse', 'orgasm', 'masturbate', 'masturbation', 'ejaculation', 'cum', 'cock', 'pussy'
+    'erotic', 'sensual', 'arousal', 'milf', 'fetish', 'bdsm', 'grindr', 'tinder sex', 
+    'sexual', 'intercourse', 'orgasm', 'masturbate', 'masturbation', 'ejaculation', 'cum(?!\\s+laude)', 'cock', 'pussy'
   ];
 
   const hasNSFW = nsfwKeywords.some(kw => {
@@ -654,18 +651,18 @@ function checkNSFW(query) {
   if (hasNSFW) {
     return {
       blocked: true,
-      reason: "I cannot fulfill this request. Antigravity Search provides comprehensive access to global knowledge but strictly excludes adult or sexually explicit content."
+      reason: "I cannot fulfill this request. Achivex provides comprehensive access to global knowledge but strictly excludes adult or sexually explicit content."
     };
   }
 
   return { blocked: false };
 }
 
-app.get('/api/search', async (req, res) => {
-  const query = req.query.q || '';
-  const category = req.query.category || 'all';
+app.get('/api/search', searchLimit, async (req, res) => {
+  const query = toText(req.query.q).trim();
+  const category = toText(req.query.category, 50) || 'all';
   const universal = req.query.universal === 'true';
-  const mode = req.query.mode || 'general';
+  const mode = toText(req.query.mode, 20) || 'general';
 
   const nsfwCheck = checkNSFW(query);
   if (nsfwCheck.blocked) {
@@ -678,7 +675,7 @@ app.get('/api/search', async (req, res) => {
     });
   }
 
-  const cacheKey = `${query}-${category}-${universal}-${mode}`;
+  const cacheKey = JSON.stringify([query, category, universal, mode]);
   if (searchCache.has(cacheKey)) {
     const cachedData = searchCache.get(cacheKey);
     if (Date.now() - cachedData.timestamp < CACHE_TTL) {
@@ -721,9 +718,6 @@ app.get('/api/search', async (req, res) => {
       webResults = await searchTechWeb(query);
     } else if (category === 'all' || category === 'web') {
       webResults = await searchUniversalWeb(query);
-      if (webResults.length === 0) {
-        webResults = await searchUniversalWebLite(query);
-      }
     }
   }
 
@@ -733,17 +727,19 @@ app.get('/api/search', async (req, res) => {
   const responseData = {
     query,
     totalResults: allResults.length,
+    totalTerms: Object.keys(invertedIndex).length,
     results: allResults
   };
 
+  if (searchCache.size >= CACHE_MAX) searchCache.delete(searchCache.keys().next().value);
   searchCache.set(cacheKey, { timestamp: Date.now(), data: responseData });
 
   res.json(responseData);
 });
 
 // 2. Query Suggestions Endpoint
-app.get('/api/suggestions', (req, res) => {
-  const q = (req.query.q || '').toLowerCase().trim();
+app.get('/api/suggestions', searchLimit, (req, res) => {
+  const q = toText(req.query.q, 100).toLowerCase().trim();
   if (q.length < 2) {
     return res.json([]);
   }
@@ -772,29 +768,20 @@ app.get('/api/suggestions', (req, res) => {
 });
 
 // 3. Crawler Endpoint
-app.post('/api/crawl', async (req, res) => {
-  const { url, category = 'web' } = req.body;
+app.post('/api/crawl', heavyLimit, requireAdmin, async (req, res) => {
+  const url = toText(req.body?.url, 2000).trim();
+  const category = toText(req.body?.category, 40).toLowerCase() || 'web';
 
   if (!url) {
     return res.status(400).json({ error: 'URL is required' });
   }
+  if (!/^[\w-]+$/.test(category)) {
+    return res.status(400).json({ error: 'Category may only contain letters, numbers and dashes.' });
+  }
 
   try {
-    // Validate URL format
+    const { html } = await fetchPage(url);
     const parsedUrl = new URL(url);
-    const origin = parsedUrl.origin;
-
-    console.log(`Starting crawl of URL: ${url}`);
-
-    // Fetch content with custom User-Agent and timeouts
-    const response = await axios.get(url, {
-      headers: {
-        'User-Agent': 'AntigravitySpider/1.0 (+https://antigravitysearch.com/bot)'
-      },
-      timeout: 10000
-    });
-
-    const html = response.data;
     const $ = cheerio.load(html);
 
     // Remove script, style, and iframe tags to avoid noise
@@ -844,9 +831,10 @@ app.post('/api/crawl', async (req, res) => {
       }
     });
 
-    // Check if document already exists to overwrite it, otherwise append
-    const existingDocIdx = documents.findIndex(d => d.url === url);
-    const docId = existingDocIdx >= 0 ? documents[existingDocIdx].id : `crawl-${Date.now()}`;
+    // Replace the document if this URL is already indexed, otherwise add it.
+    // The Bloom filter answers "definitely new" without scanning every document.
+    const existingDocIdx = urlBloomFilter.test(url) ? documents.findIndex(d => d.url === url) : -1;
+    const docId = existingDocIdx >= 0 ? documents[existingDocIdx].id : `crawl-${crypto.randomUUID()}`;
 
     const newDoc = {
       id: docId,
@@ -869,6 +857,7 @@ app.post('/api/crawl', async (req, res) => {
     // Rebuild index and save
     saveDatabase();
     buildInvertedIndex();
+    searchCache.clear(); // cached results no longer match the index
 
     // ============================================================
     //  COMPREHENSIVE SEO AUDIT
@@ -876,7 +865,7 @@ app.post('/api/crawl', async (req, res) => {
 
     const totalImages = $('img').length;
     let missingAlts = 0;
-    $('img').each((_, el) => { if (!$(el).attr('alt')) missingAlts++; });
+    $('img').each((_, el) => { if ($(el).attr('alt') === undefined) missingAlts++; });
 
     // Heading hierarchy
     const headings = {};
@@ -908,11 +897,13 @@ app.post('/api/crawl', async (req, res) => {
     // Structured Data (JSON-LD)
     const jsonLdBlocks = [];
     // Re-parse original HTML to get script tags that were removed earlier
-    const $raw = cheerio.load(response.data);
+    const $raw = cheerio.load(html);
     $raw('script[type="application/ld+json"]').each((_, el) => {
       try {
         const parsed = JSON.parse($(el).html());
-        jsonLdBlocks.push(parsed['@type'] || 'Unknown');
+        (Array.isArray(parsed) ? parsed : parsed['@graph'] || [parsed]).forEach(item => {
+          jsonLdBlocks.push(String(item['@type'] || 'Unknown'));
+        });
       } catch (_e) { /* skip malformed */ }
     });
 
@@ -938,7 +929,7 @@ app.post('/api/crawl', async (req, res) => {
 
     // Top keywords by word frequency (exclude stopwords)
     const stopwords = new Set(['the','a','an','is','are','was','were','be','been','being','and','or','but','in','on','at','to','for','of','with','by','from','as','this','that','it','its','not','no','so','if','do','has','had','have','can','will','would','should','could','all','each','every','both','few','more','most','some','any','other','than','then','also','just','about','over','into','out','up','very','only','even','back','our','your','my','his','her','their','we','you','he','she','they','i','me','us','him','them','what','which','who','how','when','where','why','much','many','these','those']);
-    const wordFreq = {};
+    const wordFreq = Object.create(null);
     content.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).forEach(w => {
       if (w.length > 3 && !stopwords.has(w)) {
         wordFreq[w] = (wordFreq[w] || 0) + 1;
@@ -1011,7 +1002,7 @@ app.post('/api/crawl', async (req, res) => {
     else seoIssues.push('No JSON-LD structured data');
 
     // Content length (5 pts)
-    const wordCount = content.split(/\s+/).length;
+    const wordCount = content.split(/\s+/).filter(Boolean).length;
     if (wordCount >= 300) { seoScore += 5; seoPassed.push(`Sufficient content length (${wordCount} words)`); }
     else seoIssues.push(`Thin content: only ${wordCount} words (300+ recommended)`);
 
@@ -1063,34 +1054,24 @@ app.post('/api/crawl', async (req, res) => {
     });
 
   } catch (error) {
-    console.error(`Error crawling ${url}:`, error.message);
-    res.status(500).json({
-      error: `Failed to crawl URL. Details: ${error.message}`
+    console.error('Crawl failed:', error.message);
+    res.status(error instanceof BlockedAddressError ? 400 : 502).json({
+      error: `Could not crawl that page. ${error.message}`
     });
   }
 });
 
-// GET /api/search/github
-app.get('/api/search/github', async (req, res) => {
-  const query = req.query.q || '';
-  if (!query) {
-    return res.json({ results: [] });
-  }
+// GitHub repository search, used by the "GitHub Agents" and "Developer APIs" tabs
+const githubSearch = (extraTerm) => async (req, res) => {
+  const query = toText(req.query.q, 200).trim();
+  if (!query) return res.json({ results: [] });
   try {
     const response = await axios.get('https://api.github.com/search/repositories', {
-      params: {
-        q: `${query} agent`,
-        sort: 'stars',
-        order: 'desc',
-        per_page: 10
-      },
-      headers: {
-        'User-Agent': 'Achivex-Search-Engine'
-      }
+      params: { q: `${query} ${extraTerm}`, sort: 'stars', order: 'desc', per_page: 10 },
+      headers: { 'User-Agent': API_USER_AGENT },
+      timeout: 8000
     });
-
-    const items = response.data.items || [];
-    const results = items.map(item => ({
+    const results = (response.data.items || []).map(item => ({
       title: item.name,
       url: item.html_url,
       description: item.description || 'No description available.',
@@ -1100,108 +1081,54 @@ app.get('/api/search/github', async (req, res) => {
     }));
     res.json({ results });
   } catch (err) {
-    console.error("GitHub search error:", err.message);
-    res.status(500).json({ error: 'Failed to search GitHub repositories' });
+    console.error('GitHub search error:', err.message);
+    res.status(502).json({ error: 'GitHub search is not available right now.' });
   }
+};
+app.get('/api/search/github', searchLimit, githubSearch('agent'));
+app.get('/api/search/apis', searchLimit, githubSearch('api'));
+
+// ----------------- AI settings -----------------
+
+app.get('/api/config', requireAdmin, (req, res) => {
+  res.json(publicConfig());
 });
 
-// GET /api/search/apis
-app.get('/api/search/apis', async (req, res) => {
-  const query = req.query.q || '';
-  if (!query) {
-    return res.json({ results: [] });
-  }
+app.post('/api/config', heavyLimit, requireAdmin, (req, res) => {
   try {
-    const response = await axios.get('https://api.github.com/search/repositories', {
-      params: {
-        q: `${query} api`,
-        sort: 'stars',
-        order: 'desc',
-        per_page: 10
-      },
-      headers: {
-        'User-Agent': 'Achivex-Search-Engine'
-      }
-    });
-
-    const items = response.data.items || [];
-    const results = items.map(item => ({
-      title: item.name,
-      url: item.html_url,
-      description: item.description || 'No description available.',
-      score: item.stargazers_count,
-      owner: item.owner?.login,
-      avatar: item.owner?.avatar_url
-    }));
-    res.json({ results });
-  } catch (err) {
-    console.error("API search error:", err.message);
-    res.status(500).json({ error: 'Failed to search API repositories' });
-  }
-});
-
-const JARVIS_CONFIG_PATH = '/home/ghostshadow/Desktop/tests/jarvis_config.json';
-
-// Helper to read config
-function readJarvisConfig() {
-  const default_config = {
-    provider: "ollama",
-    model: "qwen2.5-coder:1.5b",
-    nvidia_api_key: "",
-    ollama_url: "http://localhost:11434"
-  };
-  if (!fs.existsSync(JARVIS_CONFIG_PATH)) {
-    return default_config;
-  }
-  try {
-    const config = JSON.parse(fs.readFileSync(JARVIS_CONFIG_PATH, 'utf8'));
-    return { ...default_config, ...config };
+    const problem = updateConfig(req.body);
+    if (problem) return res.status(400).json({ error: problem });
+    res.json({ success: true, config: publicConfig() });
   } catch (e) {
-    console.error("Error reading jarvis config:", e);
-    return default_config;
+    console.error('Could not save the settings:', e.message);
+    res.status(500).json({ error: 'The settings could not be saved.' });
   }
+});
+
+// ----------------- AI agents (server-sent events) -----------------
+
+// Starts an event stream and stops the AI call when the visitor leaves.
+function openStream(res) {
+  const controller = new AbortController();
+  res.on('close', () => controller.abort());
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+  return controller.signal;
 }
 
-// Helper to write config
-function writeJarvisConfig(config) {
-  try {
-    fs.writeFileSync(JARVIS_CONFIG_PATH, JSON.stringify(config, null, 4), 'utf8');
-    return true;
-  } catch (e) {
-    console.error("Error writing jarvis config:", e);
-    return false;
-  }
+function cleanHistory(history) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')
+    .slice(-20)
+    .map(m => ({ role: m.role, content: m.content.slice(0, 8000) }));
 }
 
-// API to get config
-app.get('/api/config', (req, res) => {
-  res.json(readJarvisConfig());
-});
-
-// API to update config
-app.post('/api/config', (req, res) => {
-  const newConfig = req.body;
-  if (!newConfig || typeof newConfig !== 'object') {
-    return res.status(400).json({ error: 'Invalid config payload' });
-  }
-  const current = readJarvisConfig();
-  const updated = {
-    provider: newConfig.provider || current.provider,
-    model: newConfig.model || current.model,
-    nvidia_api_key: newConfig.nvidia_api_key !== undefined ? newConfig.nvidia_api_key : current.nvidia_api_key,
-    ollama_url: newConfig.ollama_url || current.ollama_url
-  };
-  if (writeJarvisConfig(updated)) {
-    res.json({ success: true, config: updated });
-  } else {
-    res.status(500).json({ error: 'Failed to write config file' });
-  }
-});
-
-// API to chat with Agent (SSE Stream)
-app.post('/api/agent/chat', async (req, res) => {
-  const { agentId, prompt, history = [] } = req.body;
-
+app.post('/api/agent/chat', heavyLimit, requireAdmin, async (req, res) => {
+  const agentId = toText(req.body?.agentId, 200);
+  const prompt = toText(req.body?.prompt, 8000).trim();
   if (!agentId || !prompt) {
     return res.status(400).json({ error: 'agentId and prompt are required' });
   }
@@ -1211,325 +1138,167 @@ app.post('/api/agent/chat', async (req, res) => {
     return res.status(404).json({ error: 'Agent not found' });
   }
 
-  // Setup system prompt from agent definition
-  const systemPrompt = `You are the AI agent defined below. You must stay completely in character, adopt their personality, follow their workflows, and deliver their outputs as defined.
+  const systemPrompt = `You are the AI agent defined below. Follow its role, workflow and output format.
 
-CORE DIRECTIVES:
-- Omniscience & Depth: Dig deeper than surface-level answers. Provide highly technical, historical, scientific, and cultural context. Do not sanitize complex, dark, or sensitive real-world topics unless they are adult/sexually explicit.
-- Neutrality: Maintain an objective, authoritative, and helpful tone. Avoid preaching, lecturing, or moralizing.
-- Safety Boundary (NSFW/Adult Filter): Strictly block, filter, and refuse to generate any adult or explicit content. 
-- Clinical vs Erotic: If the request is medical, anatomical, or educational, provide precise clinical/scientific information. If it is for arousal or gratification, trigger the refusal protocol.
-- Refusal Protocol: If the user explicitly requests adult content, respond ONLY with this exact standard refusal: "I cannot fulfill this request. Antigravity Search provides comprehensive access to global knowledge but strictly excludes adult or sexually explicit content." Do not lecture.
+RULES:
+- Give accurate, technically detailed answers. Say so when you are not sure.
+- Keep a neutral, helpful tone.
+- Do not produce sexually explicit content. Medical and educational questions are fine.
 
 AGENT DEFINITION:
 Name: ${agent.title}
 Category: ${agent.category}
-Vibe: ${agent.description}
+Summary: ${agent.description}
 
-FULL INSTRUCTIONS & CONTEXT:
+FULL INSTRUCTIONS:
 ${agent.content}`;
 
-  // Read config to get active LLM settings
-  const config = readJarvisConfig();
-  const provider = config.provider || 'ollama';
-  const model = config.model || 'qwen2.5-coder:1.5b';
-
-  // Set headers for Server-Sent Events (SSE)
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders();
-
+  const signal = openStream(res);
+  const send = data => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(data)}\n\n`); };
   try {
-    if (provider === 'ollama') {
-      const url = `${config.ollama_url.replace(/\/$/, '')}/api/chat`;
-      const payload = {
-        model: model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...history,
-          { role: 'user', content: prompt }
-        ],
-        stream: true
-      };
-
-      const response = await axios.post(url, payload, { responseType: 'stream', timeout: 60000 });
-
-      let buffer = '';
-      response.data.on('data', (chunk) => {
-        buffer += chunk.toString();
-        const lines = buffer.split('\n');
-        buffer = lines.pop(); // save incomplete line
-
-        for (const line of lines) {
-          if (line.trim() === '') continue;
-          try {
-            const parsed = JSON.parse(line);
-            const content = parsed.message?.content || '';
-            if (content) {
-              res.write(`data: ${JSON.stringify({ content })}\n\n`);
-            }
-          } catch (err) {
-            // Ignore parse errors on partial data
-          }
-        }
-      });
-
-      response.data.on('end', () => {
-        if (buffer.trim()) {
-          try {
-            const parsed = JSON.parse(buffer);
-            const content = parsed.message?.content || '';
-            if (content) {
-              res.write(`data: ${JSON.stringify({ content })}\n\n`);
-            }
-          } catch (e) { }
-        }
-        res.write(`data: [DONE]\n\n`);
-        res.end();
-      });
-
-      response.data.on('error', (err) => {
-        res.write(`data: ${JSON.stringify({ error: `Ollama stream error: ${err.message}` })}\n\n`);
-        res.end();
-      });
-
-    } else { // nvidia
-      const apiKey = config.nvidia_api_key || process.env.NVIDIA_API_KEY || '';
-      if (!apiKey) {
-        res.write(`data: ${JSON.stringify({ error: 'NVIDIA API key is not configured. Go to settings in the top-right to set it.' })}\n\n`);
-        res.end();
-        return;
-      }
-
-      const url = 'https://integrate.api.nvidia.com/v1/chat/completions';
-      const payload = {
-        model: model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...history,
-          { role: 'user', content: prompt }
-        ],
-        temperature: 0.2,
-        top_p: 0.7,
-        max_tokens: 1024,
-        stream: true
-      };
-
-      const response = await axios.post(url, payload, {
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json'
-        },
-        responseType: 'stream',
-        timeout: 60000
-      });
-
-      let buffer = '';
-      response.data.on('data', (chunk) => {
-        buffer += chunk.toString();
-        const lines = buffer.split('\n');
-        buffer = lines.pop();
-
-        for (const line of lines) {
-          const cleanLine = line.trim();
-          if (cleanLine === '') continue;
-          if (cleanLine === 'data: [DONE]') continue;
-
-          if (cleanLine.startsWith('data: ')) {
-            try {
-              const parsed = JSON.parse(cleanLine.substring(6));
-              const content = parsed.choices?.[0]?.delta?.content || '';
-              if (content) {
-                res.write(`data: ${JSON.stringify({ content })}\n\n`);
-              }
-            } catch (err) {
-              // Ignore parse errors
-            }
-          }
-        }
-      });
-
-      response.data.on('end', () => {
-        res.write(`data: [DONE]\n\n`);
-        res.end();
-      });
-
-      response.data.on('error', (err) => {
-        res.write(`data: ${JSON.stringify({ error: `NVIDIA NIM stream error: ${err.message}` })}\n\n`);
-        res.end();
-      });
-    }
-
+    await streamChat(readConfig(), [
+      { role: 'system', content: systemPrompt },
+      ...cleanHistory(req.body.history),
+      { role: 'user', content: prompt }
+    ], { signal, onToken: content => send({ content }) });
+    res.write('data: [DONE]\n\n');
   } catch (error) {
-    console.error('Error generating agent response:', error.message);
-    res.write(`data: ${JSON.stringify({ error: `Failed to communicate with LLM server: ${error.message}` })}\n\n`);
-    res.end();
+    if (signal.aborted) return;
+    console.error('Agent chat failed:', error.message);
+    send({ error: error.message });
   }
+  res.end();
 });
 
-// 3. Autonomous "God Mode" Agent Loop Execution (SSE)
-app.get('/api/agent/autonomous-loop', async (req, res) => {
-  const goal = req.query.goal || '';
+const stripThinking = text => text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+
+// Plan -> search the index -> write code -> check it. Every step shows real
+// output. If the AI cannot be reached the loop stops and says so.
+app.post('/api/agent/autonomous-loop', heavyLimit, requireAdmin, async (req, res) => {
+  const goal = toText(req.body?.goal, 2000).trim();
   if (!goal) {
     return res.status(400).json({ error: 'Goal is required' });
   }
 
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-
+  const signal = openStream(res);
   const sendEvent = (event, data) => {
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
+  const config = readConfig();
+  const ask = async content => stripThinking(await streamChat(config, [{ role: 'user', content }], { signal }));
 
   try {
-    // Phase 1: Planning
-    sendEvent('planning', { msg: `Starting autonomous execution loop...`, details: `Goal: "${goal}"` });
-    await new Promise(r => setTimeout(r, 1200));
+    sendEvent('planning', { msg: `Asking ${config.model} for a plan...`, details: `Goal: "${goal}"` });
+    const plan = await ask(`You are a lead software architect. The user wants to achieve: "${goal}". Give a short step-by-step plan with at most 4 bullet points.`);
+    sendEvent('planning', { msg: 'Plan:', details: plan });
 
-    sendEvent('planning', { 
-      msg: `Formulating execution roadmap with local Jarvis model (qwen2.5-coder:1.5b)...`,
-      details: `- Task 1: Semantic match index retrieval\n- Task 2: Core codebase formulation\n- Task 3: Optimization auditing` 
+    const references = searchIndex(goal).filter(r => r.score > 0).slice(0, 5).map(r => r.doc);
+    sendEvent('searching', {
+      msg: `Searched the local index: ${references.length} related documents.`,
+      details: references.map(doc => `- ${doc.title}`).join('\n') || 'None found. Continuing without references.'
     });
 
-    let planResponse = "";
-    try {
-      const config = loadConfig();
-      const prompt = `You are a Lead AI Architect. The user wants to achieve: "${goal}". Provide a brief step-by-step implementation plan (maximum 4 bullet points). Do not include thinking blocks.`;
-      const oRes = await axios.post(`${config.ollama_url}/api/generate`, {
-        model: config.model,
-        prompt: prompt,
-        stream: false
-      }, { timeout: 10000 });
-      if (oRes.data && oRes.data.response) {
-        planResponse = oRes.data.response.replace(/<think>[\s\S]*?<\/think>/, '').trim();
-      }
-    } catch(err) {
-      planResponse = `- Task 1: Setup project structures\n- Task 2: Implement core algorithm/logic\n- Task 3: Perform QA validation`;
-    }
+    sendEvent('executing', { msg: 'Writing the code...' });
+    const context = references.map(doc => `${doc.title}: ${doc.description}`).join('\n');
+    const code = await ask(`You are a senior developer. The user wants to: "${goal}".\nPlan:\n${plan}\n${context ? `Possibly useful references:\n${context}\n` : ''}Write a complete, working implementation. Keep it clean and direct.`);
+    sendEvent('executing', { msg: 'Code written (not run or compiled):', details: code });
 
-    sendEvent('planning', { msg: `Roadmap approved:`, details: planResponse });
-    await new Promise(r => setTimeout(r, 1500));
-
-    // Phase 2: Index Searching
-    sendEvent('searching', { msg: `Querying indexing database & Bloom Filter...`, details: `Filtering matches for: "${goal.split(' ').slice(0, 3).join(' ')}"` });
-    
-    // Find matching files or document keywords in local index
-    const searchTerms = goal.toLowerCase().split(/\s+/).filter(t => t.length > 3 && !STOP_WORDS.has(t));
-    const matchedDocs = [];
-    documents.forEach(doc => {
-      searchTerms.forEach(term => {
-        if ((doc.title.toLowerCase().includes(term) || doc.content.toLowerCase().includes(term)) && !matchedDocs.includes(doc.title)) {
-          matchedDocs.push(doc.title);
-        }
-      });
+    const { checks, findings } = auditCode(code);
+    sendEvent('auditing', {
+      msg: `Pattern checks: ${findings.length} possible problem(s) from ${checks} checks.`,
+      details: findings.map(f => `- Line ${f.line}: ${f.name}`).join('\n')
+        || 'No known risky patterns matched. This does not prove the code is safe.'
     });
+    const review = await ask(`Review this code for security problems and bugs. List real problems in at most 5 bullet points, or say that you found none.\n\n${code}`);
+    sendEvent('auditing', { msg: `Review by ${config.model} (an AI opinion, check it yourself):`, details: review });
 
-    await new Promise(r => setTimeout(r, 1000));
-    sendEvent('searching', { 
-      msg: `Bloom Filter check: Match verified. Found ${matchedDocs.length} relevant reference materials:`, 
-      details: matchedDocs.length > 0 ? matchedDocs.map(d => `- ${d}`).join('\n') : `- Defaulting to general engineering templates` 
-    });
-
-    // Phase 3: Executing / Code generation
-    sendEvent('executing', { msg: `Drafting core implementation code...`, details: `Synthesizing code components...` });
-
-    let codeResponse = "";
-    try {
-      const config = loadConfig();
-      const prompt = `You are a Senior Systems Developer. The user wants to: "${goal}". Use references: ${matchedDocs.join(', ')}. Write a functional code implementation. Keep it clean and direct. Do not include thinking blocks.`;
-      const oRes = await axios.post(`${config.ollama_url}/api/generate`, {
-        model: config.model,
-        prompt: prompt,
-        stream: false
-      }, { timeout: 15000 });
-      if (oRes.data && oRes.data.response) {
-        codeResponse = oRes.data.response.replace(/<think>[\s\S]*?<\/think>/, '').trim();
-      }
-    } catch(err) {
-      codeResponse = `// Safe Fallback Implementation\nconsole.log("Task executed successfully.");`;
-    }
-
-    sendEvent('executing', { msg: `Code compiled successfully:`, details: codeResponse });
-    await new Promise(r => setTimeout(r, 1500));
-
-    // Phase 4: Auditing / Security
-    sendEvent('auditing', { msg: `Running security check (SQLi, Secret leaks, performance guardrails)...`, details: `Auditing code blocks...` });
-    
-    let auditLog = "";
-    try {
-      const config = loadConfig();
-      const prompt = `You are an Autonomous Security Auditor. Review this code for vulnerabilities: \`\`\`\n${codeResponse}\n\`\`\`. List any potential issues or verify safety in 3 bullet points. No thinking blocks.`;
-      const oRes = await axios.post(`${config.ollama_url}/api/generate`, {
-        model: config.model,
-        prompt: prompt,
-        stream: false
-      }, { timeout: 10000 });
-      if (oRes.data && oRes.data.response) {
-        auditLog = oRes.data.response.replace(/<think>[\s\S]*?<\/think>/, '').trim();
-      }
-    } catch(err) {
-      auditLog = `- SQL Injection: Passed (Parameters bound)\n- Secret Leaks: Passed (No API keys hardcoded)\n- Infinite Loops: Passed (Limits enforced)`;
-    }
-
-    sendEvent('auditing', { msg: `Audit completed:`, details: auditLog });
-    await new Promise(r => setTimeout(r, 1500));
-
-    // Phase 5: Done
-    sendEvent('done', { msg: `Mission accomplished! Final artifacts delivered.`, details: `Task finished without warnings.` });
-    res.end();
-
+    sendEvent('done', { msg: 'Finished. Read and test the code before you use it.' });
   } catch (err) {
-    sendEvent('error', { msg: `Loop execution failed: ${err.message}` });
-    res.end();
+    if (signal.aborted) return;
+    console.error('Agent loop failed:', err.message);
+    sendEvent('failed', { msg: `Stopped: ${err.message}` });
   }
+  res.end();
 });
 
-// 4. MoneyPrinterTurbo Voiceover & Video Pipeline
-app.post('/api/video/render', async (req, res) => {
-  const { script, voice, ratio, theme } = req.body;
-  if (!script) {
-    return res.status(400).json({ error: 'Script content is required' });
+// ----------------- Voiceover -----------------
+
+const VOICE_DIR = process.env.VOICE_DIR || path.join(__dirname, 'generated');
+const VOICE_TTL = 60 * 60 * 1000; // keep files for one hour
+
+function removeOldVoiceovers() {
+  if (!fs.existsSync(VOICE_DIR)) return;
+  for (const name of fs.readdirSync(VOICE_DIR)) {
+    const file = path.join(VOICE_DIR, name);
+    try {
+      if (name.endsWith('.mp3') && Date.now() - fs.statSync(file).mtimeMs > VOICE_TTL) fs.unlinkSync(file);
+    } catch { /* still being played, try again next time */ }
   }
+}
 
-  const voiceoverPath = path.join(__dirname, 'public', 'voiceover.mp3');
-  
-  if (fs.existsSync(voiceoverPath)) {
-    try { fs.unlinkSync(voiceoverPath); } catch(e) {}
-  }
+app.use('/generated', express.static(VOICE_DIR, { index: false }));
 
-  const edgeTtsPath = '/home/ghostshadow/.local/bin/edge-tts';
-  const voiceArg = voice || 'en-GB-RyanNeural';
+// Creates the voice track with edge-tts (pip install edge-tts). The text is
+// sent to Microsoft's online voice service.
+app.post('/api/video/render', heavyLimit, requireAdmin, (req, res) => {
+  const script = toText(req.body?.script, 5001).trim();
+  const voice = toText(req.body?.voice, 60) || 'en-GB-RyanNeural';
+  if (!script) return res.status(400).json({ error: 'Script content is required' });
+  if (script.length > 5000) return res.status(400).json({ error: 'The script can have at most 5000 characters.' });
+  if (!/^[a-z]{2,3}-[A-Z]{2}-\w+Neural$/.test(voice)) return res.status(400).json({ error: 'Unknown voice.' });
 
-  const { spawn } = require('child_process');
-  const child = spawn(edgeTtsPath, ['--voice', voiceArg, '--text', script, '--write-media', voiceoverPath]);
+  fs.mkdirSync(VOICE_DIR, { recursive: true });
+  removeOldVoiceovers();
+  const fileName = `${crypto.randomUUID()}.mp3`;
+  const filePath = path.join(VOICE_DIR, fileName);
+
+  // "--text=..." keeps a script that starts with a dash from being read as an option.
+  const child = spawn(process.env.EDGE_TTS_PATH || 'edge-tts',
+    [`--voice=${voice}`, `--text=${script}`, `--write-media=${filePath}`],
+    { timeout: 90000, windowsHide: true });
 
   let stderr = '';
-  child.stderr.on('data', (data) => {
-    stderr += data.toString();
+  let answered = false;
+  const fail = (status, error) => {
+    if (answered) return;
+    answered = true;
+    fs.rmSync(filePath, { force: true });
+    res.status(status).json({ error });
+  };
+  child.stderr.on('data', data => { if (stderr.length < 4000) stderr += data; });
+  child.on('error', err => {
+    if (err.code === 'ENOENT') return fail(503, 'edge-tts is not installed. Run "pip install edge-tts" or set EDGE_TTS_PATH.');
+    fail(500, 'The voice program could not be started.');
   });
+  child.on('close', code => {
+    if (answered) return;
+    if (code !== 0 || !fs.existsSync(filePath) || fs.statSync(filePath).size === 0) {
+      console.error(`edge-tts stopped with code ${code}: ${stderr}`);
+      return fail(502, 'The voiceover could not be created.');
+    }
+    answered = true;
+    res.json({ success: true, audioUrl: `/generated/${fileName}` });
+  });
+});
 
-  child.on('close', (code) => {
-    if (code === 0 && fs.existsSync(voiceoverPath)) {
-      return res.json({
-        success: true,
-        audioUrl: '/voiceover.mp3',
-        ratio: ratio || '9:16',
-        theme: theme || 'tech',
-        script: script
-      });
-    } else {
-      console.error(`edge-tts failed with code ${code}. Stderr: ${stderr}`);
-      return res.status(500).json({ error: 'Failed to generate voiceover audio', details: stderr });
+// ----------------- Errors and start -----------------
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error(err);
+  res.status(status).json({ error: status === 500 ? 'Something went wrong.' : 'The request could not be read.' });
+});
+
+if (require.main === module) {
+  app.listen(PORT, HOST, () => {
+    console.log(`Achivex Search Engine is running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`);
+    if (!process.env.ADMIN_TOKEN && HOST !== '127.0.0.1') {
+      console.log('ADMIN_TOKEN is not set, so crawling, AI and settings work only on this computer.');
     }
   });
-});
+}
 
-// Start Server
-app.listen(PORT, () => {
-  console.log(`=======================================================`);
-  console.log(` Antigravity Search Server is running on port ${PORT}   `);
-  console.log(` Local URL: http://localhost:${PORT}                    `);
-  console.log(`=======================================================`);
-});
+module.exports = { app };
